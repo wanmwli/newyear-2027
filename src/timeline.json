@@ -1,0 +1,87 @@
+{
+  "title": "2027 · 时光登机牌",
+  "duration": 20.0,
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "ticks": [0.60, 1.45, 2.30],
+  "flipTime": 3.20,
+  "act2Start": 4.00,
+  "stampTime": 7.35,
+  "act3Start": 8.50,
+  "act4Start": 15.50,
+  "fireworks": [
+    {
+      "launchTime": 8.27,
+      "burstTime": 8.75,
+      "x": 0.24,
+      "y": 0.26,
+      "style": "chrysanthemum",
+      "colors": ["#FFD97D", "#FF7F51", "#FFF3C4"]
+    },
+    {
+      "launchTime": 8.97,
+      "burstTime": 9.45,
+      "x": 0.76,
+      "y": 0.23,
+      "style": "willow",
+      "colors": ["#FFE39F", "#FFB703", "#FFF8DC"]
+    },
+    {
+      "launchTime": 9.82,
+      "burstTime": 10.30,
+      "x": 0.50,
+      "y": 0.20,
+      "style": "ring",
+      "colors": ["#FF5D8F", "#FFD166", "#FFFFFF"]
+    },
+    {
+      "launchTime": 10.67,
+      "burstTime": 11.15,
+      "x": 0.20,
+      "y": 0.34,
+      "style": "willow",
+      "colors": ["#F9C74F", "#F3722C", "#FFF0C2"]
+    },
+    {
+      "launchTime": 11.37,
+      "burstTime": 11.85,
+      "x": 0.80,
+      "y": 0.31,
+      "style": "chrysanthemum",
+      "colors": ["#FF4D6D", "#FFCCD5", "#FFD166"]
+    },
+    {
+      "launchTime": 12.12,
+      "burstTime": 12.60,
+      "x": 0.34,
+      "y": 0.24,
+      "style": "heart",
+      "colors": ["#FF6B8A", "#FFB3C6", "#FFE5B4"]
+    },
+    {
+      "launchTime": 12.72,
+      "burstTime": 13.20,
+      "x": 0.50,
+      "y": 0.27,
+      "style": "text2027",
+      "colors": ["#FFE89E", "#FFB703", "#FF6B6B"]
+    },
+    {
+      "launchTime": 14.37,
+      "burstTime": 14.85,
+      "x": 0.72,
+      "y": 0.22,
+      "style": "ring",
+      "colors": ["#72EFDD", "#FFE66D", "#FFFFFF"]
+    },
+    {
+      "launchTime": 15.92,
+      "burstTime": 16.40,
+      "x": 0.26,
+      "y": 0.25,
+      "style": "chrysanthemum",
+      "colors": ["#FFD166", "#FF595E", "#FFF5D6"]
+    }
+  ]
+}

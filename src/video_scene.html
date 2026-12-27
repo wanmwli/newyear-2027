@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>2027 · 时光登机牌</title>
+<style>
+  @font-face {
+    font-family: "NotoSans2027";
+    src: url("/assets/fonts/NotoSansCJKsc-Regular.otf") format("opentype");
+    font-weight: 400;
+    font-style: normal;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "NotoSans2027";
+    src: url("/assets/fonts/NotoSansCJKsc-Bold.otf") format("opentype");
+    font-weight: 700;
+    font-style: normal;
+    font-display: block;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #070815; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const MODE = params.get("mode") === "gif" ? "gif" : "video";
+
+  const VIRTUAL_W = 1080;
+  const VIRTUAL_H = 1920;
+  const OUT_W = MODE === "gif" ? 480 : 1080;
+  const OUT_H = MODE === "gif" ? 854 : 1920;
+  const FPS = MODE === "gif" ? 15 : 30;
+  const TOTAL_FRAMES = MODE === "gif" ? 98 : 600;
+
+  const canvas = document.getElementById("stage");
+  canvas.width = OUT_W;
+  canvas.height = OUT_H;
+  const ctx = canvas.getContext("2d", { alpha: false });
+
+  // Deterministic PRNG (Mulberry32)
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Easing utilities
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const easeOutCubic = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+  const easeInCubic = t => Math.pow(clamp(t, 0, 1), 3);
+  const easeInOutCubic = t => {
+    t = clamp(t, 0, 1);
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  };
+  const easeOutQuart = t => 1 - Math.pow(1 - clamp(t, 0, 1), 4);
+  const easeOutBack = t => {
+    t = clamp(t, 0, 1);
+    const c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  };
+  const smoothWindow = (t, inStart, inEnd, outStart, outEnd) => {
+    if (t <= inStart || t >= outEnd) return 0;
+    if (t < inEnd) return easeOutCubic((t - inStart) / (inEnd - inStart));
+    if (t > outStart) return 1 - easeInCubic((t - outStart) / (outEnd - outStart));
+    return 1;
+  };
+
+  function hexToRgba(hex, alpha) {
+    const h = hex.replace("#", "");
+    const n = parseInt(h, 16);
+    const r = (n >> 16) & 255;
+    const g = (n >> 8) & 255;
+    const b = n & 255;
+    return `rgba(${r},${g},${b},${clamp(alpha, 0, 1).toFixed(4)})`;
+  }
+
+  function roundRectPath(c, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + rr, y);
+    c.arcTo(x + w, y, x + w, y + h, rr);
+    c.arcTo(x + w, y + h, x, y + h, rr);
+    c.arcTo(x, y + h, x, y, rr);
+    c.arcTo(x, y, x + w, y, rr);
+    c.closePath();
+  }
+
+  // Scene state initialized deterministically in initScene()
+  let timeline = null;
+  let stars = [];
+  let lanterns = [];
+  let flipBurstParticles = [];
+  let transitionParticles = [];
+  let stampDust = [];
+  let fireworkPlans = [];
+  let barcodeBars = [];
+  let text2027Points = [];
+  let goldDustAmbient = [];
+
+  function sampleText2027Points() {
+    const off = document.createElement("canvas");
+    off.width = 620;
+    off.height = 240;
+    const octx = off.getContext("2d");
+    octx.clearRect(0, 0, off.width, off.height);
+    octx.font = '700 186px "NotoSans2027"';
+    octx.textAlign = "center";
+    octx.textBaseline = "middle";
+    octx.fillStyle = "#ffffff";
+    octx.fillText("2027", off.width / 2, off.height / 2 + 6);
+    const data = octx.getImageData(0, 0, off.width, off.height).data;
+    const pts = [];
+    const step = 9;
+    for (let y = 0; y < off.height; y += step) {
+      for (let x = 0; x < off.width; x += step) {
+        const a = data[(y * off.width + x) * 4 + 3];
+        if (a > 128) {
+          pts.push({
+            dx: (x - off.width / 2) * 1.48,
+            dy: (y - off.height / 2) * 1.48
+          });
+        }
+      }
+    }
+    return pts;
+  }
+
+  function buildFireworkPlan(fw, idx) {
+    const rng = mulberry32(2027000 + idx * 997);
+    const bx = fw.x * VIRTUAL_W;
+    const by = fw.y * VIRTUAL_H;
+    const style = fw.style || "chrysanthemum";
+    const colors = fw.colors || ["#FFD166", "#FF5D8F", "#FFFFFF"];
+    const particles = [];
+
+    if (style === "text2027") {
+      const pts = text2027Points;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        const col = colors[i % colors.length];
+        particles.push({
+          mode: "text",
+          tx: p.dx,
+          ty: p.dy,
+          jx: (rng() - 0.5) * 14,
+          jy: (rng() - 0.5) * 14,
+          gravity: 56 + rng() * 38,
+          life: 1.85 + rng() * 0.55,
+          size: 3.1 + rng() * 2.1,
+          color: col,
+          twinklePhase: rng() * Math.PI * 2
+        });
+      }
+      // Subtle outer halo sparks
+      for (let i = 0; i < 65; i++) {
+        const ang = (i / 65) * Math.PI * 2 + rng() * 0.1;
+        const spd = 280 + rng() * 210;
+        particles.push({
+          mode: "ballistic",
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          drag: 1.45,
+          gravity: 110,
+          life: 1.55 + rng() * 0.45,
+          size: 2.2 + rng() * 1.8,
+          color: colors[i % colors.length],
+          twinklePhase: rng() * Math.PI * 2
+        });
+      }
+    } else if (style === "heart") {
+      const count = 110;
+      for (let i = 0; i < count; i++) {
+        const u = (i / count) * Math.PI * 2;
+        const hx = 16 * Math.pow(Math.sin(u), 3);
+        const hy = -(13 * Math.cos(u) - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u));
+        const scale = 15.5 + rng() * 2.8;
+        particles.push({
+          mode: "ballistic",
+          vx: hx * scale,
+          vy: hy * scale,
+          drag: 1.55,
+          gravity: 85,
+          life: 1.65 + rng() * 0.45,
+          size: 3.0 + rng() * 2.2,
+          color: colors[i % colors.length],
+          twinklePhase: rng() * Math.PI * 2
+        });
+      }
+    } else if (style === "ring") {
+      const count = 96;
+      for (let r = 0; r < 2; r++) {
+        const baseSpd = r === 0 ? 310 : 190;
+        const n = r === 0 ? 64 : 32;
+        for (let i = 0; i < n; i++) {
+          const ang = (i / n) * Math.PI * 2 + r * 0.12 + rng() * 0.04;
+          const spd = baseSpd * (0.94 + rng() * 0.12);
+          particles.push({
+            mode: "ballistic",
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            drag: 1.35,
+            gravity: 95,
+            life: 1.55 + rng() * 0.4,
+            size: (r === 0 ? 3.2 : 2.5) + rng() * 1.6,
+            color: colors[(i + r) % colors.length],
+            twinklePhase: rng() * Math.PI * 2
+          });
+        }
+      }
+    } else if (style === "willow") {
+      const count = 135;
+      for (let i = 0; i < count; i++) {
+        const ang = rng() * Math.PI * 2;
+        const spd = 120 + Math.pow(rng(), 0.55) * 290;
+        particles.push({
+          mode: "ballistic",
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 35,
+          drag: 1.65,
+          gravity: 215,
+          life: 2.15 + rng() * 0.65,
+          size: 2.6 + rng() * 2.0,
+          color: colors[i % colors.length],
+          twinklePhase: rng() * Math.PI * 2,
+          trailLen: 0.20
+        });
+      }
+    } else {
+      // Chrysanthemum
+      const count = 140;
+      for (let i = 0; i < count; i++) {
+        const ang = rng() * Math.PI * 2;
+        const ringBoost = i % 3 === 0 ? 1.0 : i % 3 === 1 ? 0.68 : 0.42;
+        const spd = (240 + rng() * 145) * ringBoost + 65;
+        particles.push({
+          mode: "ballistic",
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          drag: 1.25,
+          gravity: 118,
+          life: 1.6 + rng() * 0.5,
+          size: 2.5 + rng() * 2.2,
+          color: colors[i % colors.length],
+          twinklePhase: rng() * Math.PI * 2
+        });
+      }
+    }
+
+    return {
+      launchTime: fw.launchTime !== undefined ? fw.launchTime : fw.burstTime - 0.48,
+      burstTime: fw.burstTime,
+      bx,
+      by,
+      startX: bx + (rng() - 0.5) * 140,
+      startY: VIRTUAL_H + 40,
+      style,
+      colors,
+      particles
+    };
+  }
+
+  // Analytic ballistic displacement with exponential drag & gravity
+  function ballisticPos(vx, vy, drag, gravity, dt) {
+    if (dt <= 0) return [0, 0];
+    const em = Math.exp(-drag * dt);
+    const dx = vx * (1 - em) / drag;
+    // Integrate v_y'(t) = -drag*v_y + g -> v_y(t) = (vy - g/drag) e^-kt + g/drag
+    const gOverK = gravity / drag;
+    const dy = (vy - gOverK) * (1 - em) / drag + gOverK * dt;
+    return [dx, dy];
+  }
+
+  window.initScene = async function() {
+    await document.fonts.ready;
+    // Force load both weights explicitly
+    await Promise.all([
+      document.fonts.load('400 32px "NotoSans2027"'),
+      document.fonts.load('700 48px "NotoSans2027"')
+    ]);
+    const resp = await fetch("/src/timeline.json");
+    timeline = await resp.json();
+
+    text2027Points = sampleText2027Points();
+
+    // Background stars
+    const rStar = mulberry32(42027);
+    stars = [];
+    for (let i = 0; i < 150; i++) {
+      stars.push({
+        x: rStar() * VIRTUAL_W,
+        y: rStar() * (VIRTUAL_H * 0.85),
+        r: 0.9 + rStar() * 2.4,
+        phase: rStar() * Math.PI * 2,
+        speed: 1.1 + rStar() * 2.4,
+        hue: rStar() > 0.72 ? "#FFE8A8" : rStar() > 0.45 ? "#FFD6E0" : "#FFFFFF"
+      });
+    }
+
+    // Floating warm lanterns / bokeh
+    const rLan = mulberry32(882027);
+    lanterns = [];
+    for (let i = 0; i < 20; i++) {
+      lanterns.push({
+        x: rLan() * VIRTUAL_W,
+        y: rLan() * VIRTUAL_H,
+        speed: 22 + rLan() * 38,
+        swayAmp: 18 + rLan() * 36,
+        swayFreq: 0.45 + rLan() * 0.65,
+        phase: rLan() * Math.PI * 2,
+        size: 16 + rLan() * 38,
+        isLantern: i < 9,
+        alpha: 0.25 + rLan() * 0.45
+      });
+    }
+
+    // Ambient gold dust
+    const rDust = mulberry32(192027);
+    goldDustAmbient = [];
+    for (let i = 0; i < 55; i++) {
+      goldDustAmbient.push({
+        x: rDust() * VIRTUAL_W,
+        y: rDust() * VIRTUAL_H,
+        vy: 20 + rDust() * 45,
+        r: 1.4 + rDust() * 3.0,
+        phase: rDust() * Math.PI * 2,
+        alpha: 0.2 + rDust() * 0.55
+      });
+    }
+
+    // Flip burst sparks (180 particles)
+    const rFlip = mulberry32(3202027);
+    flipBurstParticles = [];
+    const goldPal = ["#FFF4CC", "#FFD97D", "#FFB703", "#FF7F51", "#FF5D8F"];
+    for (let i = 0; i < 180; i++) {
+      const ang = rFlip() * Math.PI * 2;
+      const spd = 160 + Math.pow(rFlip(), 0.6) * 560;
+      flipBurstParticles.push({
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 60,
+        drag: 1.35 + rFlip() * 0.6,
+        gravity: 150 + rFlip() * 90,
+        life: 0.85 + rFlip() * 0.9,
+        size: 2.5 + rFlip() * 4.5,
+        color: goldPal[i % goldPal.length],
+        phase: rFlip() * Math.PI * 2
+      });
+    }
+
+    // Act1 -> Act2 swirl transition particles
+    const rTr = mulberry32(4102027);
+    transitionParticles = [];
+    for (let i = 0; i < 110; i++) {
+      const slot = i % 4;
+      const sx = 540 + (slot - 1.5) * 218 + (rTr() - 0.5) * 160;
+      const sy = 860 + (rTr() - 0.5) * 240;
+      const tx = 540 + (rTr() - 0.5) * 820;
+      const ty = 920 + (rTr() - 0.5) * 980;
+      transitionParticles.push({
+        sx, sy, tx, ty,
+        swirl: (rTr() - 0.5) * 320,
+        size: 2.6 + rTr() * 4.0,
+        color: goldPal[i % goldPal.length],
+        delay: rTr() * 0.22
+      });
+    }
+
+    // Stamp dust wave particles
+    const rSt = mulberry32(7352027);
+    stampDust = [];
+    for (let i = 0; i < 72; i++) {
+      const ang = (i / 72) * Math.PI * 2 + (rSt() - 0.5) * 0.08;
+      const spd = 140 + rSt() * 240;
+      stampDust.push({
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        size: 2.2 + rSt() * 3.8,
+        color: i % 3 === 0 ? "#FF6B6B" : "#FFE29A",
+        life: 0.55 + rSt() * 0.45
+      });
+    }
+
+    // Deterministic barcode widths
+    const rBar = mulberry32(202701);
+    barcodeBars = [];
+    let bx = 0;
+    while (bx < 360) {
+      const bw = [2, 3, 4, 6, 8][Math.floor(rBar() * 5)];
+      const gap = [2, 3, 4, 5][Math.floor(rBar() * 4)];
+      if (bx + bw <= 360) barcodeBars.push({ x: bx, w: bw });
+      bx += bw + gap;
+    }
+
+    // Build fireworks plan
+    if (MODE === "video") {
+      fireworkPlans = timeline.fireworks.map((fw, i) => buildFireworkPlan(fw, i));
+    } else {
+      const gifFws = [
+        { launchTime: 3.10, burstTime: 3.55, x: 0.22, y: 0.24, style: "chrysanthemum", colors: ["#FFD97D", "#FF5D8F", "#FFF5CC"] },
+        { launchTime: 3.45, burstTime: 3.90, x: 0.78, y: 0.26, style: "willow", colors: ["#FFE39F", "#FFB703", "#FFF8DC"] },
+        { launchTime: 3.95, burstTime: 4.40, x: 0.50, y: 0.21, style: "ring", colors: ["#FF4D6D", "#FFD166", "#FFFFFF"] },
+        { launchTime: 4.75, burstTime: 5.20, x: 0.26, y: 0.34, style: "chrysanthemum", colors: ["#FFE66D", "#FF7F51", "#FFFFFF"] },
+        { launchTime: 5.10, burstTime: 5.55, x: 0.74, y: 0.32, style: "heart", colors: ["#FF6B8A", "#FFB3C6", "#FFE5B4"] }
+      ];
+      fireworkPlans = gifFws.map((fw, i) => buildFireworkPlan(fw, i));
+    }
+
+    return {
+      mode: MODE,
+      width: OUT_W,
+      height: OUT_H,
+      fps: FPS,
+      totalFrames: TOTAL_FRAMES,
+      fontLoadedBold: document.fonts.check('700 48px "NotoSans2027"'),
+      fontLoadedRegular: document.fonts.check('400 32px "NotoSans2027"'),
+      textPointsCount: text2027Points.length
+    };
+  };
+
+  function drawBackground(t, warmth = 0.0) {
+    const bg = ctx.createLinearGradient(0, 0, 0, VIRTUAL_H);
+    bg.addColorStop(0.0, "#070815");
+    bg.addColorStop(0.42, "#140B24");
+    bg.addColorStop(0.82, "#260D1E");
+    bg.addColorStop(1.0, warmth > 0 ? "#38121B" : "#1A0918");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+    // Soft celestial nebula glow
+    const rad = ctx.createRadialGradient(VIRTUAL_W * 0.5, VIRTUAL_H * 0.36, 40, VIRTUAL_W * 0.5, VIRTUAL_H * 0.36, 920);
+    rad.addColorStop(0, `rgba(255, 178, 86, ${(0.11 + warmth * 0.14).toFixed(3)})`);
+    rad.addColorStop(0.45, `rgba(195, 45, 85, ${(0.07 + warmth * 0.07).toFixed(3)})`);
+    rad.addColorStop(1, "rgba(7, 8, 21, 0)");
+    ctx.fillStyle = rad;
+    ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+    // Horizon red-gold city haze
+    const lowGlow = ctx.createLinearGradient(0, VIRTUAL_H * 0.72, 0, VIRTUAL_H);
+    lowGlow.addColorStop(0, "rgba(255, 105, 80, 0)");
+    lowGlow.addColorStop(1, `rgba(255, 118, 64, ${(0.11 + warmth * 0.08).toFixed(3)})`);
+    ctx.fillStyle = lowGlow;
+    ctx.fillRect(0, VIRTUAL_H * 0.72, VIRTUAL_W, VIRTUAL_H * 0.28);
+
+    // Twinkling stars
+    for (const s of stars) {
+      const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
+      ctx.globalAlpha = tw * 0.85;
+      ctx.fillStyle = s.hue;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Floating lanterns & warm bokeh
+    for (const ln of lanterns) {
+      const py = ((ln.y - t * ln.speed) % (VIRTUAL_H + 140) + (VIRTUAL_H + 140)) % (VIRTUAL_H + 140) - 70;
+      const px = ln.x + Math.sin(t * ln.swayFreq + ln.phase) * ln.swayAmp;
+      if (ln.isLantern) {
+        const g = ctx.createRadialGradient(px, py, 2, px, py, ln.size * 1.9);
+        g.addColorStop(0, `rgba(255, 224, 150, ${(ln.alpha * 0.55).toFixed(3)})`);
+        g.addColorStop(0.5, `rgba(255, 115, 65, ${(ln.alpha * 0.18).toFixed(3)})`);
+        g.addColorStop(1, "rgba(255, 115, 65, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(px, py, ln.size * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Lantern paper body
+        const lw = ln.size * 0.52;
+        const lh = ln.size * 0.68;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(Math.sin(t * ln.swayFreq + ln.phase) * 0.08);
+        const lg = ctx.createLinearGradient(0, -lh / 2, 0, lh / 2);
+        lg.addColorStop(0, `rgba(255, 165, 95, ${(ln.alpha * 0.72).toFixed(3)})`);
+        lg.addColorStop(0.65, `rgba(255, 238, 175, ${(ln.alpha * 0.85).toFixed(3)})`);
+        lg.addColorStop(1, `rgba(255, 130, 60, ${(ln.alpha * 0.55).toFixed(3)})`);
+        ctx.fillStyle = lg;
+        roundRectPath(ctx, -lw / 2, -lh / 2, lw, lh, lw * 0.35);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        const g = ctx.createRadialGradient(px, py, 0, px, py, ln.size);
+        g.addColorStop(0, `rgba(255, 220, 150, ${(ln.alpha * 0.24).toFixed(3)})`);
+        g.addColorStop(1, "rgba(255, 220, 150, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(px, py, ln.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Subtle rising ambient dust
+    for (const d of goldDustAmbient) {
+      const py = ((d.y - t * d.vy) % VIRTUAL_H + VIRTUAL_H) % VIRTUAL_H;
+      const px = d.x + Math.sin(t * 0.9 + d.phase) * 16;
+      const a = d.alpha * (0.45 + 0.55 * Math.sin(t * 2.2 + d.phase));
+      ctx.fillStyle = `rgba(255, 232, 168, ${a.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(px, py, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Draw one mechanical flip card half clipped cleanly
+  function drawFlipCardHalf(digit, w, h, isTop, shade = 0, goldBoost = 0) {
+    ctx.save();
+    ctx.beginPath();
+    if (isTop) {
+      ctx.rect(-w / 2 - 4, -h / 2 - 4, w + 8, h / 2 + 3);
+    } else {
+      ctx.rect(-w / 2 - 4, 1, w + 8, h / 2 + 3);
+    }
+    ctx.clip();
+
+    // Card surface
+    const face = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+    if (isTop) {
+      face.addColorStop(0, goldBoost > 0 ? "#2D1E3E" : "#1C1830");
+      face.addColorStop(1, goldBoost > 0 ? "#1D142C" : "#141024");
+    } else {
+      face.addColorStop(0, goldBoost > 0 ? "#221734" : "#161226");
+      face.addColorStop(1, goldBoost > 0 ? "#312042" : "#1E1932");
+    }
+    roundRectPath(ctx, -w / 2, -h / 2, w, h, 24);
+    ctx.fillStyle = face;
+    ctx.fill();
+
+    // Metallic bevel border
+    ctx.lineWidth = 3.2;
+    const borderGrad = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+    borderGrad.addColorStop(0, `rgba(255, 224, 142, ${(0.55 + goldBoost * 0.42).toFixed(3)})`);
+    borderGrad.addColorStop(0.5, `rgba(218, 165, 78, ${(0.28 + goldBoost * 0.35).toFixed(3)})`);
+    borderGrad.addColorStop(1, `rgba(255, 232, 168, ${(0.45 + goldBoost * 0.42).toFixed(3)})`);
+    ctx.strokeStyle = borderGrad;
+    ctx.stroke();
+
+    // Subtle brushed top highlight
+    if (isTop) {
+      const sheen = ctx.createLinearGradient(0, -h / 2, 0, 0);
+      sheen.addColorStop(0, "rgba(255, 255, 255, 0.12)");
+      sheen.addColorStop(1, "rgba(255, 255, 255, 0.0)");
+      ctx.fillStyle = sheen;
+      roundRectPath(ctx, -w / 2 + 4, -h / 2 + 4, w - 8, h / 2 - 4, 20);
+      ctx.fill();
+    }
+
+    // Digit
+    ctx.font = '700 206px "NotoSans2027"';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const dg = ctx.createLinearGradient(0, -h * 0.35, 0, h * 0.35);
+    if (goldBoost > 0.05) {
+      dg.addColorStop(0, "#FFFBEB");
+      dg.addColorStop(0.45, "#FFD97D");
+      dg.addColorStop(1, "#F59E0B");
+    } else {
+      dg.addColorStop(0, "#FFFFFF");
+      dg.addColorStop(0.55, "#F6E7CB");
+      dg.addColorStop(1, "#D8B677");
+    }
+    ctx.fillStyle = dg;
+    ctx.fillText(digit, 0, 8);
+
+    // Lighting shade for 3D fold angle
+    if (shade > 0.001) {
+      ctx.fillStyle = `rgba(0, 0, 0, ${clamp(shade, 0, 0.78).toFixed(3)})`;
+      roundRectPath(ctx, -w / 2, -h / 2, w, h, 24);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawFlipTile(cx, cy, oldDigit, newDigit, flipProgress, goldBoost = 0) {
+    const w = 190, h = 290;
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Drop shadow behind card
+    ctx.save();
+    ctx.fillStyle = "rgba(0, 0, 0, 0.52)";
+    ctx.shadowColor = goldBoost > 0.1 ? "rgba(255, 195, 75, 0.55)" : "rgba(0, 0, 0, 0.7)";
+    ctx.shadowBlur = 32 + goldBoost * 34;
+    ctx.shadowOffsetY = 18;
+    roundRectPath(ctx, -w / 2, -h / 2, w, h, 24);
+    ctx.fill();
+    ctx.restore();
+
+    // Outer frame housing
+    ctx.fillStyle = "#0B0815";
+    roundRectPath(ctx, -w / 2 - 5, -h / 2 - 5, w + 10, h + 10, 27);
+    ctx.fill();
+
+    if (flipProgress <= 0.0001) {
+      drawFlipCardHalf(oldDigit, w, h, true, 0, goldBoost);
+      drawFlipCardHalf(oldDigit, w, h, false, 0, goldBoost);
+    } else if (flipProgress >= 0.9999) {
+      drawFlipCardHalf(newDigit, w, h, true, 0, goldBoost);
+      drawFlipCardHalf(newDigit, w, h, false, 0, goldBoost);
+    } else {
+      // Top static background: revealed new digit
+      drawFlipCardHalf(newDigit, w, h, true, (1 - flipProgress) * 0.28, goldBoost);
+      // Bottom static background: old digit receiving shadow
+      const bottomShadow = flipProgress < 0.5 ? flipProgress * 0.65 : 0.35;
+      drawFlipCardHalf(oldDigit, w, h, false, bottomShadow, goldBoost);
+
+      if (flipProgress < 0.5) {
+        // Folding top half of old digit down toward center
+        const u = flipProgress / 0.5;
+        const angle = u * (Math.PI / 2);
+        const sy = Math.max(0.015, Math.cos(angle));
+        ctx.save();
+        ctx.transform(1, 0, 0, sy, 0, 0);
+        // Subtle horizontal perspective widen near midline
+        const sx = 1 + Math.sin(angle) * 0.045;
+        ctx.scale(sx, 1);
+        drawFlipCardHalf(oldDigit, w, h, true, u * 0.55, goldBoost);
+        ctx.restore();
+      } else {
+        // Unfolding bottom half of new digit down with slight bounce overshoot
+        const rawU = (flipProgress - 0.5) / 0.5;
+        const u = easeOutBack(rawU);
+        const angle = (1 - u) * (Math.PI / 2);
+        const sy = Math.max(0.015, Math.cos(angle));
+        ctx.save();
+        ctx.transform(1, 0, 0, sy, 0, 0);
+        const sx = 1 + Math.max(0, Math.sin(angle)) * 0.045;
+        ctx.scale(sx, 1);
+        drawFlipCardHalf(newDigit, w, h, false, Math.max(0, (1 - rawU) * 0.45), goldBoost);
+        ctx.restore();
+      }
+    }
+
+    // Center split seam
+    ctx.fillStyle = "rgba(4, 3, 10, 0.92)";
+    ctx.fillRect(-w / 2 - 2, -2.5, w + 4, 5);
+    ctx.fillStyle = "rgba(255, 224, 150, 0.16)";
+    ctx.fillRect(-w / 2 + 12, 2.5, w - 24, 1.5);
+
+    // Chrome hinges on left & right
+    for (const side of [-1, 1]) {
+      const hx = side * (w / 2 + 1);
+      const hg = ctx.createLinearGradient(hx - 6, -16, hx + 6, 16);
+      hg.addColorStop(0, "#FFE5A3");
+      hg.addColorStop(0.5, "#8C6B37");
+      hg.addColorStop(1, "#F5D28A");
+      ctx.fillStyle = hg;
+      roundRectPath(ctx, hx - 7, -17, 14, 34, 4);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function drawFlipBurst(dt) {
+    if (dt <= 0 || dt > 2.2) return;
+    // Expanding golden shockwave ring
+    if (dt < 0.85) {
+      const u = dt / 0.85;
+      const rr = 90 + easeOutQuart(u) * 580;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = `rgba(255, 220, 128, ${(1 - u) * 0.85})`;
+      ctx.lineWidth = Math.max(1.5, 16 * (1 - u));
+      ctx.beginPath();
+      ctx.arc(867, 860, rr, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const flash = ctx.createRadialGradient(867, 860, 0, 867, 860, 420 * (0.4 + u));
+      flash.addColorStop(0, `rgba(255, 245, 200, ${(1 - u) * 0.55})`);
+      flash.addColorStop(0.5, `rgba(255, 180, 60, ${(1 - u) * 0.25})`);
+      flash.addColorStop(1, "rgba(255, 180, 60, 0)");
+      ctx.fillStyle = flash;
+      ctx.beginPath();
+      ctx.arc(867, 860, 420 * (0.4 + u), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 180 sparks
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const p of flipBurstParticles) {
+      if (dt > p.life) continue;
+      const u = dt / p.life;
+      const [dx, dy] = ballisticPos(p.vx, p.vy, p.drag, p.gravity, dt);
+      const [pdx, pdy] = ballisticPos(p.vx, p.vy, p.drag, p.gravity, Math.max(0, dt - 0.055));
+      const x = 867 + dx;
+      const y = 860 + dy;
+      const px = 867 + pdx;
+      const py = 860 + pdy;
+      const alpha = (1 - u * u) * (0.65 + 0.35 * Math.sin(dt * 24 + p.phase));
+
+      ctx.strokeStyle = hexToRgba(p.color, alpha * 0.55);
+      ctx.lineWidth = p.size * (1 - u * 0.55);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+
+      ctx.fillStyle = hexToRgba("#FFFFFF", alpha * 0.9);
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(1.2, p.size * 0.55 * (1 - u * 0.4)), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawAct1Clock(t, flipTime, ticks, alpha = 1, scale = 1) {
+    ctx.save();
+    ctx.globalAlpha = clamp(alpha, 0, 1);
+    ctx.translate(VIRTUAL_W / 2, 860);
+    ctx.scale(scale, scale);
+    ctx.translate(-VIRTUAL_W / 2, -860);
+
+    // Header badge
+    ctx.save();
+    ctx.font = '700 32px "NotoSans2027"';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const hAlpha = clamp(t / 0.55, 0, 1);
+    ctx.globalAlpha *= hAlpha;
+    const pillW = 540, pillH = 62;
+    roundRectPath(ctx, VIRTUAL_W / 2 - pillW / 2, 540 - pillH / 2, pillW, pillH, 31);
+    ctx.fillStyle = "rgba(255, 200, 100, 0.10)";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(255, 218, 128, 0.55)";
+    ctx.stroke();
+    ctx.fillStyle = "#FFE4A3";
+    ctx.fillText("✦  丙午辞旧 · 丁未启新  ✦", VIRTUAL_W / 2, 541);
+    ctx.restore();
+
+    // Flip clock tiles
+    const flipProgress = t < flipTime ? 0 : clamp((t - flipTime) / 0.55, 0, 1);
+    const goldBoost = t < flipTime ? 0 : clamp((t - flipTime) / 0.25, 0, 1);
+    const digits = ["2", "0", "2", "6"];
+    const tileXs = [213, 431, 649, 867];
+
+    // Subtle heartbeat pulse on each tick
+    let pulseScale = 1.0;
+    for (const tk of ticks) {
+      const d = Math.abs(t - tk);
+      if (d < 0.12) pulseScale += 0.018 * (1 - d / 0.12);
+    }
+
+    for (let i = 0; i < 4; i++) {
+      ctx.save();
+      ctx.translate(tileXs[i], 860);
+      if (i === 3 && t >= flipTime && t < flipTime + 0.55) {
+        const lift = Math.sin(flipProgress * Math.PI) * 0.04;
+        ctx.scale(1 + lift, 1 + lift);
+      } else {
+        ctx.scale(pulseScale, pulseScale);
+      }
+      ctx.translate(-tileXs[i], -860);
+      if (i < 3) {
+        drawFlipTile(tileXs[i], 860, digits[i], digits[i], 0, goldBoost * 0.85);
+      } else {
+        drawFlipTile(tileXs[i], 860, "6", "7", flipProgress, goldBoost);
+      }
+      ctx.restore();
+    }
+
+    // Digital timestamp below tiles
+    let stampStr = "2026.12.31  23:59:56";
+    if (t >= flipTime) {
+      stampStr = "2027.01.01  00:00:00";
+    } else if (ticks.length >= 3 && t >= ticks[2]) {
+      stampStr = "2026.12.31  23:59:59";
+    } else if (ticks.length >= 2 && t >= ticks[1]) {
+      stampStr = "2026.12.31  23:59:58";
+    } else if (ticks.length >= 1 && t >= ticks[0]) {
+      stampStr = "2026.12.31  23:59:57";
+    }
+    ctx.font = '700 44px "NotoSans2027"';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = t >= flipTime ? "#FFD97D" : "rgba(255, 236, 200, 0.90)";
+    ctx.fillText(stampStr, VIRTUAL_W / 2, 1140);
+
+    // Subtle status line
+    ctx.font = '400 34px "NotoSans2027"';
+    ctx.fillStyle = t >= flipTime ? "#FFF3CE" : "rgba(255, 210, 195, 0.78)";
+    const subText = t >= flipTime ? "2027 · 丁未羊年 · 喜气洋洋" : "倒数最后三秒 · 准备启程";
+    ctx.fillText(subText, VIRTUAL_W / 2, 1230);
+
+    ctx.restore();
+  }
+
+  function drawSwirlTransition(u) {
+    if (u <= 0 || u >= 1) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const p of transitionParticles) {
+      const lu = clamp((u - p.delay) / (1 - p.delay), 0, 1);
+      const e = easeInOutCubic(lu);
+      const arc = Math.sin(lu * Math.PI) * p.swirl;
+      const x = lerp(p.sx, p.tx, e) + arc;
+      const y = lerp(p.sy, p.ty, e) - Math.sin(lu * Math.PI) * 90;
+      const a = Math.sin(lu * Math.PI) * 0.95;
+      ctx.fillStyle = hexToRgba(p.color, a);
+      ctx.beginPath();
+      ctx.arc(x, y, p.size * (0.6 + 0.6 * Math.sin(lu * Math.PI)), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Boarding pass path with semicircular left/right notches
+  function boardingPassPath(c, x, y, w, h, r, notchY, notchR) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.lineTo(x + w - r, y);
+    c.arcTo(x + w, y, x + w, y + r, r);
+    c.lineTo(x + w, notchY - notchR);
+    c.arc(x + w, notchY, notchR, -Math.PI / 2, Math.PI / 2, true);
+    c.lineTo(x + w, y + h - r);
+    c.arcTo(x + w, y + h, x + w - r, y + h, r);
+    c.lineTo(x + r, y + h);
+    c.arcTo(x, y + h, x, y + h - r, r);
+    c.lineTo(x, notchY + notchR);
+    c.arc(x, notchY, notchR, Math.PI / 2, -Math.PI / 2, true);
+    c.lineTo(x, y + r);
+    c.arcTo(x, y, x + r, y, r);
+    c.closePath();
+  }
+
+  function drawAirplane(cx, cy, angle, scale = 1, color = "#FFE8A8") {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(22, 0);
+    ctx.lineTo(4, -5);
+    ctx.lineTo(-10, -24);
+    ctx.lineTo(-16, -24);
+    ctx.lineTo(-8, -5);
+    ctx.lineTo(-20, -4);
+    ctx.lineTo(-26, -12);
+    ctx.lineTo(-30, -12);
+    ctx.lineTo(-26, 0);
+    ctx.lineTo(-30, 12);
+    ctx.lineTo(-26, 12);
+    ctx.lineTo(-20, 4);
+    ctx.lineTo(-8, 5);
+    ctx.lineTo(-16, 24);
+    ctx.lineTo(-10, 24);
+    ctx.lineTo(4, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBoardingPass(t, enterU, exitU, stampTime, isGif = false) {
+    const cw = 860, ch = 1040;
+    const cx = VIRTUAL_W / 2;
+    const cy = 920;
+
+    // Gentle shake on stamp impact
+    let shakeX = 0, shakeY = 0;
+    const sdt = t - stampTime;
+    if (sdt > 0 && sdt < 0.24) {
+      const decay = 1 - sdt / 0.24;
+      shakeX = Math.sin(sdt * 95) * 10 * decay;
+      shakeY = Math.cos(sdt * 110) * 12 * decay;
+    }
+
+    const scale = lerp(0.84, 1.0, easeOutBack(enterU)) * lerp(1.0, 0.90, easeInCubic(exitU));
+    const liftY = lerp(110, 0, easeOutQuart(enterU)) - easeInCubic(exitU) * 180;
+    const alpha = clamp(enterU * 1.4, 0, 1) * (1 - easeInCubic(exitU));
+    const rot = Math.sin(t * 1.15) * 0.022 + lerp(-0.07, 0, easeOutCubic(enterU));
+
+    if (alpha <= 0.005) return;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(cx + shakeX, cy + liftY + shakeY);
+    ctx.rotate(rot);
+    ctx.scale(scale, scale);
+
+    const x = -cw / 2, y = -ch / 2;
+    const notchY = 265;
+    const notchR = 28;
+
+    // Outer ambient glow + shadow
+    ctx.save();
+    ctx.shadowColor = "rgba(255, 190, 90, 0.35)";
+    ctx.shadowBlur = 55;
+    ctx.shadowOffsetY = 24;
+    boardingPassPath(ctx, x, y, cw, ch, 40, notchY, notchR);
+    const bodyGrad = ctx.createLinearGradient(x, y, x + cw, y + ch);
+    bodyGrad.addColorStop(0.0, "rgba(38, 22, 54, 0.94)");
+    bodyGrad.addColorStop(0.5, "rgba(58, 20, 44, 0.93)");
+    bodyGrad.addColorStop(1.0, "rgba(28, 16, 40, 0.96)");
+    ctx.fillStyle = bodyGrad;
+    ctx.fill();
+    ctx.restore();
+
+    // Clip inside card for decorative gradients & iridescent foil sheen
+    ctx.save();
+    boardingPassPath(ctx, x, y, cw, ch, 40, notchY, notchR);
+    ctx.clip();
+
+    // Subtle upper crimson-gold header band
+    const topBand = ctx.createLinearGradient(x, y, x + cw, y + 135);
+    topBand.addColorStop(0, "rgba(204, 48, 72, 0.88)");
+    topBand.addColorStop(0.5, "rgba(168, 28, 56, 0.92)");
+    topBand.addColorStop(1, "rgba(212, 134, 42, 0.82)");
+    ctx.fillStyle = topBand;
+    ctx.fillRect(x, y, cw, 138);
+
+    // Subtle diagonal gold foil mesh sheen moving across card
+    const sweepPos = ((t * 0.42) % 1.8) - 0.4;
+    const sx = x + sweepPos * cw;
+    const foil = ctx.createLinearGradient(sx - 200, y, sx + 220, y + ch);
+    foil.addColorStop(0.0, "rgba(255, 255, 255, 0)");
+    foil.addColorStop(0.38, "rgba(255, 225, 145, 0.04)");
+    foil.addColorStop(0.50, "rgba(255, 240, 190, 0.22)");
+    foil.addColorStop(0.62, "rgba(180, 235, 255, 0.08)");
+    foil.addColorStop(1.0, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = foil;
+    ctx.fillRect(x, y, cw, ch);
+
+    // Fine gold inner corner radial highlight
+    const hl = ctx.createRadialGradient(x + cw * 0.25, y + 290, 20, x + cw * 0.25, y + 290, 420);
+    hl.addColorStop(0, "rgba(255, 215, 128, 0.14)");
+    hl.addColorStop(1, "rgba(255, 215, 128, 0)");
+    ctx.fillStyle = hl;
+    ctx.fillRect(x, y, cw, ch);
+
+    ctx.restore();
+
+    // Double gold borders
+    boardingPassPath(ctx, x, y, cw, ch, 40, notchY, notchR);
+    ctx.lineWidth = 4;
+    const bd = ctx.createLinearGradient(x, y, x + cw, y + ch);
+    bd.addColorStop(0, "#FFE5A3");
+    bd.addColorStop(0.5, "#C88A36");
+    bd.addColorStop(1, "#FFEBB5");
+    ctx.strokeStyle = bd;
+    ctx.stroke();
+
+    boardingPassPath(ctx, x + 12, y + 12, cw - 24, ch - 24, 32, notchY, notchR + 4);
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = "rgba(255, 224, 145, 0.36)";
+    ctx.stroke();
+
+    // Header text
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = '700 30px "NotoSans2027"';
+    ctx.fillStyle = "#FFF4D2";
+    ctx.fillText("✦   2027 NEW YEAR EXPRESS   ✦", 0, y + 52);
+    ctx.font = '400 26px "NotoSans2027"';
+    ctx.fillStyle = "rgba(255, 240, 200, 0.92)";
+    ctx.fillText("丁未吉年头等舱  ·  喜气洋洋专列", 0, y + 98);
+
+    // Big route: 2026 ---> 2027
+    const routeY = y + 295;
+    ctx.font = '700 104px "NotoSans2027"';
+    ctx.textAlign = "left";
+    ctx.fillStyle = "rgba(235, 214, 222, 0.72)";
+    ctx.fillText("2026", x + 64, routeY);
+    ctx.textAlign = "right";
+    const g27 = ctx.createLinearGradient(x + cw - 290, routeY - 50, x + cw - 60, routeY + 50);
+    g27.addColorStop(0, "#FFFBEB");
+    g27.addColorStop(0.5, "#FFD97D");
+    g27.addColorStop(1, "#F59E0B");
+    ctx.fillStyle = g27;
+    ctx.fillText("2027", x + cw - 64, routeY);
+
+    ctx.font = '400 25px "NotoSans2027"';
+    ctx.textAlign = "left";
+    ctx.fillStyle = "rgba(255, 205, 195, 0.70)";
+    ctx.fillText("丙午岁末 · 启程", x + 76, routeY + 66);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "rgba(255, 224, 145, 0.92)";
+    ctx.fillText("丁未启新 · 抵达", x + cw - 76, routeY + 66);
+
+    // Glowing flight arc between 2026 and 2027
+    const ax0 = -108, ay0 = routeY - 6;
+    const ax1 = 108, ay1 = routeY - 6;
+    const cpx = 0, cpy = routeY - 115;
+
+    ctx.save();
+    ctx.setLineDash([8, 9]);
+    ctx.strokeStyle = "rgba(255, 220, 140, 0.38)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(ax0, ay0);
+    ctx.quadraticCurveTo(cpx, cpy, ax1, ay1);
+    ctx.stroke();
+    ctx.restore();
+
+    const planeU = clamp(((t * (isGif ? 0.75 : 0.42)) % 1.0), 0, 1);
+    const qPos = (u) => {
+      const m = 1 - u;
+      return [
+        m * m * ax0 + 2 * m * u * cpx + u * u * ax1,
+        m * m * ay0 + 2 * m * u * cpy + u * u * ay1
+      ];
+    };
+    const [plx, ply] = qPos(planeU);
+    const [plx2, ply2] = qPos(Math.min(1, planeU + 0.02));
+    const pAng = Math.atan2(ply2 - ply, plx2 - plx);
+
+    // Glowing comet tail along arc
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (let k = 0; k < 14; k++) {
+      const ku = Math.max(0, planeU - k * 0.025);
+      const [kx, ky] = qPos(ku);
+      ctx.fillStyle = `rgba(255, 218, 128, ${((1 - k / 14) * 0.55).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(kx, ky, (1 - k / 14) * 6.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    drawAirplane(plx, ply, pAng, 0.92, "#FFF4CE");
+
+    // Divider line
+    ctx.strokeStyle = "rgba(255, 218, 128, 0.25)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x + 64, y + 412);
+    ctx.lineTo(x + cw - 64, y + 412);
+    ctx.stroke();
+
+    // 2x2 Info Grid
+    const info = [
+      { label: "旅客  PASSENGER", value: "致 · 最好的你", cx: x + 68, cy: y + 468 },
+      { label: "座位  SEAT", value: "幸运头等座 01A", cx: x + 468, cy: y + 468 },
+      { label: "登机口  GATE", value: "梦想直达", cx: x + 68, cy: y + 602 },
+      { label: "行李  BAGGAGE", value: "烦恼清零 · 好运满仓", cx: x + 468, cy: y + 602 }
+    ];
+    ctx.textAlign = "left";
+    for (const item of info) {
+      ctx.font = '400 22px "NotoSans2027"';
+      ctx.fillStyle = "rgba(255, 214, 150, 0.68)";
+      ctx.fillText(item.label, item.cx, item.cy);
+      ctx.font = '700 36px "NotoSans2027"';
+      ctx.fillStyle = "#FFF7E4";
+      ctx.fillText(item.value, item.cx, item.cy + 46);
+    }
+
+    // Perforation tear line between notches
+    ctx.save();
+    ctx.setLineDash([12, 12]);
+    ctx.strokeStyle = "rgba(255, 224, 148, 0.45)";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(x + notchR + 12, notchY);
+    ctx.lineTo(x + cw - notchR - 12, notchY);
+    ctx.stroke();
+    ctx.restore();
+
+    // Stub section: left-aligned barcode + ticket serial, leaving right stub open for seal stamp
+    const stubY = notchY + 42;
+    const barX0 = -362;
+    ctx.fillStyle = "rgba(255, 244, 214, 0.90)";
+    for (const b of barcodeBars) {
+      ctx.fillRect(barX0 + b.x, stubY, b.w, 88);
+    }
+    ctx.textAlign = "left";
+    ctx.font = '700 25px "NotoSans2027"';
+    ctx.fillStyle = "#FFE3A0";
+    ctx.fillText("NYE-2027-0101-01A", barX0, stubY + 118);
+    ctx.font = '400 20px "NotoSans2027"';
+    ctx.fillStyle = "rgba(255, 224, 175, 0.78)";
+    ctx.fillText("VALID ALL YEAR · 全年有效 · 不可退票", barX0, stubY + 154);
+
+    // Stamp: "2027 · 好运直达" cleanly placed on open right side of stub (zero text overlap)
+    if (sdt > 0) {
+      const su = clamp(sdt / 0.22, 0, 1);
+      const stScale = lerp(2.3, 1.0, easeOutQuart(su));
+      const stAlpha = clamp(sdt / 0.12, 0, 1);
+      const stampX = 258, stampY = 386;
+
+      // Gold dust ripple
+      if (sdt < 0.95) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (const sp of stampDust) {
+          if (sdt > sp.life) continue;
+          const pu = sdt / sp.life;
+          const dist = easeOutQuart(pu);
+          ctx.fillStyle = hexToRgba(sp.color, (1 - pu) * 0.85);
+          ctx.beginPath();
+          ctx.arc(stampX + sp.vx * dist * 0.78, stampY + sp.vy * dist * 0.78, sp.size * (1 - pu * 0.4), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      ctx.save();
+      ctx.translate(stampX, stampY);
+      ctx.rotate(-0.18);
+      ctx.scale(stScale, stScale);
+      ctx.globalAlpha = stAlpha * 0.96;
+
+      // Double red-gold seal ring
+      ctx.fillStyle = "rgba(182, 24, 48, 0.30)";
+      ctx.beginPath();
+      ctx.arc(0, 0, 92, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#FF6B7B";
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 90, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#FFE29A";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 78, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = '700 22px "NotoSans2027"';
+      ctx.fillStyle = "#FFE8A8";
+      ctx.fillText("✦ 2027 ✦", 0, -32);
+      ctx.font = '700 31px "NotoSans2027"';
+      ctx.fillStyle = "#FFECEF";
+      ctx.fillText("好运直达", 0, 4);
+      ctx.font = '400 15px "NotoSans2027"';
+      ctx.fillStyle = "#FFE29A";
+      ctx.fillText("BOARDED · 已核验", 0, 38);
+
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function drawFireworks(t) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    for (const fw of fireworkPlans) {
+      // Ascending rocket trail
+      if (t >= fw.launchTime && t < fw.burstTime) {
+        const u = clamp((t - fw.launchTime) / (fw.burstTime - fw.launchTime), 0, 1);
+        const easeU = easeOutCubic(u);
+        const rx = lerp(fw.startX, fw.bx, easeU);
+        const ry = lerp(fw.startY, fw.by, easeU);
+        const pu = Math.max(0, u - 0.14);
+        const prx = lerp(fw.startX, fw.bx, easeOutCubic(pu));
+        const pry = lerp(fw.startY, fw.by, easeOutCubic(pu));
+
+        const lg = ctx.createLinearGradient(prx, pry, rx, ry);
+        lg.addColorStop(0, "rgba(255, 220, 150, 0)");
+        lg.addColorStop(1, "rgba(255, 245, 200, 0.92)");
+        ctx.strokeStyle = lg;
+        ctx.lineWidth = 4.5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(prx, pry);
+        ctx.lineTo(rx, ry);
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(255, 255, 240, 1)";
+        ctx.beginPath();
+        ctx.arc(rx, ry, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Burst flash & particles
+      const dt = t - fw.burstTime;
+      if (dt < 0 || dt > 2.95) continue;
+
+      if (dt < 0.25) {
+        const fu = 1 - dt / 0.25;
+        const rad = fw.style === "text2027" ? 320 : 185;
+        const fg = ctx.createRadialGradient(fw.bx, fw.by, 0, fw.bx, fw.by, rad);
+        fg.addColorStop(0, `rgba(255, 250, 225, ${(fu * 0.65).toFixed(3)})`);
+        fg.addColorStop(0.4, hexToRgba(fw.colors[0], fu * 0.28));
+        fg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(fw.bx, fw.by, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (const p of fw.particles) {
+        if (dt > p.life) continue;
+        const u = dt / p.life;
+        const alpha = (1 - Math.pow(u, 1.9)) * (0.68 + 0.32 * Math.sin(dt * 19 + p.twinklePhase));
+        if (alpha <= 0.02) continue;
+
+        if (p.mode === "text") {
+          const expand = easeOutQuart(clamp(dt / 0.36, 0, 1));
+          const fall = Math.max(0, dt - 0.52);
+          const x = fw.bx + (p.tx + p.jx) * expand;
+          const y = fw.by + (p.ty + p.jy) * expand + 0.5 * p.gravity * fall * fall;
+          const glow = ctx.createRadialGradient(x, y, 0, x, y, p.size * 3.1);
+          glow.addColorStop(0, hexToRgba("#FFFFFF", alpha * 0.95));
+          glow.addColorStop(0.35, hexToRgba(p.color, alpha * 0.72));
+          glow.addColorStop(1, hexToRgba(p.color, 0));
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(x, y, p.size * 3.1, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const trailDt = p.trailLen || 0.11;
+          const [dx, dy] = ballisticPos(p.vx, p.vy, p.drag, p.gravity, dt);
+          const [pdx, pdy] = ballisticPos(p.vx, p.vy, p.drag, p.gravity, Math.max(0, dt - trailDt));
+          const x = fw.bx + dx, y = fw.by + dy;
+          const px = fw.bx + pdx, py = fw.by + pdy;
+
+          const tg = ctx.createLinearGradient(px, py, x, y);
+          tg.addColorStop(0, hexToRgba(p.color, 0));
+          tg.addColorStop(1, hexToRgba(p.color, alpha * 0.85));
+          ctx.strokeStyle = tg;
+          ctx.lineWidth = Math.max(1.2, p.size * (1 - u * 0.45));
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(x, y);
+          ctx.stroke();
+
+          ctx.fillStyle = hexToRgba("#FFFFFF", alpha * 0.92);
+          ctx.beginPath();
+          ctx.arc(x, y, Math.max(1.0, p.size * 0.58 * (1 - u * 0.35)), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawAct3Text(t) {
+    // Part A: 8.80 -> 11.25
+    const a1 = smoothWindow(t, 8.75, 9.25, 10.70, 11.25);
+    if (a1 > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = a1;
+      const halo = ctx.createRadialGradient(540, 1230, 40, 540, 1230, 460);
+      halo.addColorStop(0, "rgba(12, 8, 22, 0.72)");
+      halo.addColorStop(1, "rgba(12, 8, 22, 0)");
+      ctx.fillStyle = halo;
+      ctx.fillRect(40, 900, 1000, 680);
+
+      const yShift = lerp(36, 0, easeOutCubic(clamp((t - 8.75) / 0.55, 0, 1)));
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = '700 72px "NotoSans2027"';
+      ctx.fillStyle = "#FFF4DB";
+      ctx.shadowColor = "rgba(255, 180, 80, 0.45)";
+      ctx.shadowBlur = 24;
+      ctx.fillText("旧岁千般皆过往", 540, 1170 + yShift);
+
+      const g = ctx.createLinearGradient(200, 1270, 880, 1270);
+      g.addColorStop(0, "#FFE5A3");
+      g.addColorStop(0.5, "#FFD166");
+      g.addColorStop(1, "#FF9F68");
+      ctx.fillStyle = g;
+      ctx.fillText("新年万事尽可期", 540, 1280 + yShift);
+      ctx.restore();
+    }
+
+    // Part B: 11.30 -> 15.35
+    const a2 = smoothWindow(t, 11.25, 11.68, 14.85, 15.40);
+    if (a2 > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = a2;
+      const halo = ctx.createRadialGradient(540, 1270, 60, 540, 1270, 500);
+      halo.addColorStop(0, "rgba(12, 8, 24, 0.76)");
+      halo.addColorStop(1, "rgba(12, 8, 24, 0)");
+      ctx.fillStyle = halo;
+      ctx.fillRect(20, 880, 1040, 760);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = '700 58px "NotoSans2027"';
+      ctx.fillStyle = "#FFE6AA";
+      ctx.shadowColor = "rgba(255, 180, 80, 0.4)";
+      ctx.shadowBlur = 20;
+      ctx.fillText("愿 你 的 2 0 2 7", 540, 1085);
+      ctx.shadowBlur = 0;
+
+      const pills = [
+        { text: "✦  山海皆可平", at: 11.45, y: 1200 },
+        { text: "✦  所求皆如愿", at: 11.95, y: 1300 },
+        { text: "✦  喜乐常相伴", at: 12.45, y: 1400 },
+        { text: "✦  奔赴下一场热爱", at: 12.95, y: 1500 }
+      ];
+      for (const pl of pills) {
+        const pu = clamp((t - pl.at) / 0.42, 0, 1);
+        if (pu <= 0) continue;
+        const pe = easeOutBack(pu);
+        const pw = 560, ph = 78;
+        ctx.save();
+        ctx.globalAlpha = a2 * clamp(pu * 1.4, 0, 1);
+        ctx.translate(540, pl.y + lerp(28, 0, easeOutCubic(pu)));
+        ctx.scale(lerp(0.88, 1.0, pe), lerp(0.88, 1.0, pe));
+
+        roundRectPath(ctx, -pw / 2, -ph / 2, pw, ph, 39);
+        ctx.fillStyle = "rgba(44, 22, 54, 0.72)";
+        ctx.fill();
+        ctx.lineWidth = 2.6;
+        const pg = ctx.createLinearGradient(-pw / 2, 0, pw / 2, 0);
+        pg.addColorStop(0, "rgba(255, 224, 145, 0.45)");
+        pg.addColorStop(0.5, "rgba(255, 236, 175, 0.95)");
+        pg.addColorStop(1, "rgba(255, 140, 120, 0.65)");
+        ctx.strokeStyle = pg;
+        ctx.stroke();
+
+        ctx.font = '700 38px "NotoSans2027"';
+        ctx.fillStyle = "#FFF8E7";
+        ctx.fillText(pl.text, 0, 2);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawCornerOrnaments(alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.65;
+    ctx.strokeStyle = "rgba(255, 218, 128, 0.75)";
+    ctx.lineWidth = 2.5;
+    const margin = 95, len = 85;
+    const corners = [
+      [margin, 210, 1, 1],
+      [VIRTUAL_W - margin, 210, -1, 1],
+      [margin, VIRTUAL_H - 220, 1, -1],
+      [VIRTUAL_W - margin, VIRTUAL_H - 220, -1, -1]
+    ];
+    for (const [cx, cy, sx, sy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + sy * len);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx + sx * len, cy);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx + sx * 16, cy + sy * 16, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#FFE099";
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawAct4Finale(t, startT, isGif = false) {
+    const enterU = easeOutCubic(clamp((t - startT) / 0.65, 0, 1));
+    if (enterU <= 0.005) return;
+
+    ctx.save();
+    ctx.globalAlpha = enterU;
+
+    if (!isGif) drawCornerOrnaments(enterU);
+
+    // Orbital golden halo ring
+    const ringY = isGif ? 1010 : 795;
+    const ringR = isGif ? 280 : 320;
+    ctx.save();
+    ctx.translate(540, ringY);
+    ctx.strokeStyle = "rgba(255, 218, 128, 0.24)";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.rotate(t * 0.35);
+    ctx.setLineDash([28, 42]);
+    ctx.strokeStyle = "rgba(255, 228, 155, 0.58)";
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, ringR + 22, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Orbiting spark gem
+    ctx.fillStyle = "#FFF8DC";
+    ctx.shadowColor = "#FFD166";
+    ctx.shadowBlur = 18;
+    ctx.beginPath();
+    ctx.arc(ringR, 0, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Soft dark glow behind finale typography for readability over fireworks
+    const halo = ctx.createRadialGradient(540, ringY + 120, 40, 540, ringY + 120, 500);
+    halo.addColorStop(0, "rgba(18, 8, 28, 0.62)");
+    halo.addColorStop(1, "rgba(18, 8, 28, 0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, ringY - 350, VIRTUAL_W, 920);
+
+    // Sculpted gilded "2027" with diagonal moving shine
+    const sc = lerp(0.88, 1.0, easeOutBack(clamp((t - startT) / 0.72, 0, 1)));
+    ctx.save();
+    ctx.translate(540, ringY);
+    ctx.scale(sc, sc);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `700 ${isGif ? 260 : 276}px "NotoSans2027"`;
+
+    // Warm outer shadow
+    ctx.shadowColor = "rgba(255, 175, 55, 0.52)";
+    ctx.shadowBlur = 38;
+    const sweep = ((t * 0.62) % 2.2) - 0.6;
+    const textGrad = ctx.createLinearGradient(-340 + sweep * 680, -140, -60 + sweep * 680, 140);
+    textGrad.addColorStop(0.0, "#F59E0B");
+    textGrad.addColorStop(0.32, "#FFD97D");
+    textGrad.addColorStop(0.50, "#FFFDF2");
+    textGrad.addColorStop(0.68, "#FFD97D");
+    textGrad.addColorStop(1.0, "#D97706");
+    ctx.fillStyle = textGrad;
+    ctx.fillText("2027", 0, 8);
+    ctx.shadowBlur = 0;
+
+    // Subtle crisp outline
+    ctx.strokeStyle = "rgba(255, 245, 200, 0.45)";
+    ctx.lineWidth = 2.5;
+    ctx.strokeText("2027", 0, 8);
+    ctx.restore();
+
+    // Main greeting: "新 年 快 乐"
+    const greetY = isGif ? 1235 : 1035;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `700 ${isGif ? 104 : 96}px "NotoSans2027"`;
+    ctx.shadowColor = "rgba(255, 100, 110, 0.42)";
+    ctx.shadowBlur = 22;
+    ctx.fillStyle = "#FFF8E8";
+    ctx.fillText("新  年  快  乐", 540, greetY);
+    ctx.shadowBlur = 0;
+
+    // Pill: HAPPY NEW YEAR · 丁未岁启 · 喜气洋洋
+    const py = isGif ? 1370 : 1162;
+    const pw = isGif ? 760 : 720, ph = 70;
+    roundRectPath(ctx, 540 - pw / 2, py - ph / 2, pw, ph, 35);
+    ctx.fillStyle = "rgba(182, 34, 62, 0.48)";
+    ctx.fill();
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = "rgba(255, 224, 145, 0.78)";
+    ctx.stroke();
+    ctx.font = '700 32px "NotoSans2027"';
+    ctx.fillStyle = "#FFE6A8";
+    ctx.fillText("HAPPY NEW YEAR · 丁未岁启 · 喜气洋洋", 540, py + 2);
+
+    if (!isGif) {
+      ctx.font = '400 34px "NotoSans2027"';
+      ctx.fillStyle = "rgba(255, 232, 200, 0.88)";
+      ctx.fillText("愿此刻星火，照亮你一整年的好光景", 540, 1298);
+
+      ctx.font = '400 26px "NotoSans2027"';
+      ctx.fillStyle = "rgba(255, 210, 138, 0.68)";
+      ctx.fillText("✦  2027 · 时光登机牌  ✦", 540, 1455);
+    }
+
+    ctx.restore();
+  }
+
+  function renderVideoTime(t) {
+    const warmth = t < 3.2 ? 0 : t < 8.5 ? 0.35 : t < 15.5 ? 0.55 : 0.75;
+    drawBackground(t, warmth);
+
+    const flipTime = timeline.flipTime;
+    const ticks = timeline.ticks;
+    const stampTime = timeline.stampTime;
+
+    // Act 1: 0.0 -> 4.35
+    if (t < 4.35) {
+      const exitA = t > 3.92 ? 1 - easeInCubic((t - 3.92) / 0.42) : 1;
+      const exitS = t > 3.92 ? lerp(1.0, 1.09, easeInCubic((t - 3.92) / 0.42)) : 1;
+      drawAct1Clock(t, flipTime, ticks, exitA, exitS);
+      if (t >= flipTime) {
+        drawFlipBurst(t - flipTime);
+      }
+    }
+
+    // Swirl transition 3.85 -> 4.65
+    if (t >= 3.85 && t <= 4.70) {
+      drawSwirlTransition((t - 3.85) / 0.85);
+    }
+
+    // Act 2: Boarding pass 4.05 -> 9.05
+    if (t >= 4.05 && t <= 9.05) {
+      const enterU = clamp((t - 4.05) / 0.65, 0, 1);
+      const exitU = t > 8.42 ? clamp((t - 8.42) / 0.62, 0, 1) : 0;
+      drawBoardingPass(t, enterU, exitU, stampTime, false);
+    }
+
+    // Act 3 + 4 Fireworks
+    if (t >= 8.20) {
+      drawFireworks(t);
+    }
+
+    // Act 3 Blessing overlays
+    if (t >= 8.70 && t <= 15.50) {
+      drawAct3Text(t);
+    }
+
+    // Act 4 Finale
+    if (t >= 15.40) {
+      drawAct4Finale(t, 15.45, false);
+    }
+
+    // Smooth fade out at 19.40 -> 20.00
+    if (t > 19.40) {
+      const fo = clamp((t - 19.40) / 0.60, 0, 1);
+      ctx.fillStyle = `rgba(10, 6, 16, ${easeInCubic(fo).toFixed(3)})`;
+      ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+    }
+  }
+
+  function renderGifTime(t) {
+    const warmth = t < 0.9 ? 0.1 : t < 3.4 ? 0.45 : 0.78;
+    drawBackground(t, warmth);
+
+    // 0.0 -> 1.85: Flip clock 2026 -> 2027 at 0.90s
+    if (t < 1.85) {
+      const exitA = t > 1.50 ? 1 - easeInCubic((t - 1.50) / 0.35) : 1;
+      drawAct1Clock(t, 0.90, [0.25, 0.55], exitA, 1.0);
+      if (t >= 0.90) drawFlipBurst(t - 0.90);
+    }
+
+    // 1.55 -> 3.65: Boarding pass + stamp at 2.50s
+    if (t >= 1.55 && t <= 3.65) {
+      const enterU = clamp((t - 1.55) / 0.42, 0, 1);
+      const exitU = t > 3.22 ? clamp((t - 3.22) / 0.42, 0, 1) : 0;
+      drawBoardingPass(t, enterU, exitU, 2.50, true);
+    }
+
+    // 3.05 -> 6.53: Fireworks + Grand Finale
+    if (t >= 3.05) {
+      drawFireworks(t);
+    }
+    if (t >= 3.40) {
+      drawAct4Finale(t, 3.42, true);
+    }
+
+    // Gentle fade-in from first frame and fade-out at loop boundary
+    if (t < 0.25) {
+      ctx.fillStyle = `rgba(8, 6, 18, ${((1 - t / 0.25) * 0.65).toFixed(3)})`;
+      ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+    }
+    if (t > 6.20) {
+      const fo = clamp((t - 6.20) / 0.33, 0, 1);
+      ctx.fillStyle = `rgba(8, 6, 18, ${(easeInCubic(fo) * 0.72).toFixed(3)})`;
+      ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+    }
+  }
+
+  window.renderFrame = function(frameIdx) {
+    const t = frameIdx / FPS;
+    ctx.save();
+    ctx.setTransform(OUT_W / VIRTUAL_W, 0, 0, OUT_H / VIRTUAL_H, 0, 0);
+    if (MODE === "gif") {
+      renderGifTime(t);
+    } else {
+      renderVideoTime(t);
+    }
+    ctx.restore();
+  };
+})();
+</script>
+</body>
+</html>

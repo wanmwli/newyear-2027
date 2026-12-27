@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0818" />
+<title>2027 · 时光登机牌 — 无水印原版新年祝福免费下载与互动体验</title>
+<style>
+  :root {
+    --gold: #ffd97d;
+    --ink: #fff7e6;
+    --muted: rgba(255, 224, 175, 0.78);
+    --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    min-height: 100%;
+    font-family: var(--font);
+    background: linear-gradient(180deg, #070815 0%, #150b27 42%, #280d1f 85%, #34111c 100%);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 22px 16px 56px; }
+  .wx-tip {
+    display: none; margin-bottom: 14px; padding: 10px 14px; border-radius: 14px;
+    background: rgba(255, 196, 61, 0.16); border: 1px solid rgba(255, 217, 125, 0.55);
+    color: #ffe9b0; font-size: 13px; line-height: 1.55; text-align: center;
+  }
+  .hero {
+    text-align: center; padding: 28px 20px 24px; border-radius: 26px;
+    background: rgba(38, 18, 52, 0.76);
+    border: 1.5px solid rgba(255, 220, 138, 0.48);
+    box-shadow: 0 20px 55px rgba(0, 0, 0, 0.45);
+    margin-bottom: 20px;
+  }
+  .badge {
+    display: inline-block; padding: 5px 14px; border-radius: 999px;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.8px;
+    background: rgba(196, 40, 68, 0.48); border: 1px solid rgba(255, 220, 138, 0.55);
+    color: #ffe8a8; margin-bottom: 12px;
+  }
+  h1 {
+    font-size: 32px; letter-spacing: 1px; margin-bottom: 8px;
+    background: linear-gradient(180deg, #fffbe8 0%, #ffd97d 55%, #f59e0b 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .sub { font-size: 14.5px; color: var(--muted); line-height: 1.65; }
+  .hero-cta {
+    display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 18px;
+  }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    text-decoration: none; cursor: pointer; font-family: inherit;
+    padding: 12px 18px; border-radius: 14px; font-size: 14.5px; font-weight: 700;
+    border: 1px solid rgba(255, 220, 138, 0.48);
+    background: rgba(255, 218, 128, 0.14); color: #fff4d4;
+    transition: transform .15s, background .15s;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn.primary {
+    background: linear-gradient(135deg, #fff1be 0%, #ffd26a 55%, #f59e0b 100%);
+    color: #2c1306; border: none;
+    box-shadow: 0 8px 24px rgba(245, 158, 11, 0.35);
+  }
+  .grid { display: grid; gap: 16px; }
+  .card {
+    background: rgba(28, 14, 40, 0.84);
+    border: 1px solid rgba(255, 218, 128, 0.32);
+    border-radius: 22px; padding: 18px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+  }
+  .card h2 { font-size: 18px; color: #ffe4a3; margin-bottom: 5px; }
+  .meta { font-size: 12.5px; color: rgba(255, 218, 165, 0.72); margin-bottom: 12px; line-height: 1.5; }
+  video, .gif-preview {
+    width: 100%; max-height: 430px; object-fit: contain;
+    border-radius: 16px; background: #090612; margin-bottom: 12px;
+    border: 1px solid rgba(255, 218, 128, 0.18);
+  }
+  .btns { display: flex; gap: 9px; flex-wrap: wrap; }
+  .btns .btn { flex: 1; min-width: 145px; }
+  .sms-grid { display: grid; gap: 12px; margin-top: 8px; }
+  .sms-item {
+    padding: 13px 14px; border-radius: 16px;
+    background: rgba(12, 7, 22, 0.62);
+    border: 1px solid rgba(255, 218, 128, 0.24);
+  }
+  .sms-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 8px;
+  }
+  .sms-head strong { font-size: 14px; color: var(--gold); }
+  .copy-mini {
+    padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    border: 1px solid rgba(255, 220, 138, 0.5); cursor: pointer;
+    background: rgba(255, 218, 128, 0.16); color: #fff2cf; font-family: inherit;
+  }
+  .sms-text {
+    white-space: pre-wrap; font-size: 13px; line-height: 1.65; color: #ffeed0;
+  }
+  .guide { font-size: 13px; color: rgba(255, 232, 195, 0.86); line-height: 1.8; }
+  .guide strong { color: #ffe4a3; }
+  footer {
+    margin-top: 26px; text-align: center; font-size: 12px;
+    color: rgba(255, 220, 165, 0.62); line-height: 1.75;
+  }
+  footer a { color: #ffd97d; text-decoration: none; border-bottom: 1px dashed rgba(255, 217, 125, 0.5); }
+  .toast {
+    position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+    background: #ffd97d; color: #2c1306; padding: 9px 20px; border-radius: 999px;
+    font-weight: 800; font-size: 13.5px; display: none; z-index: 99;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+</style>
+</head>
+<body>
+<div class="toast" id="toast">已复制到剪贴板</div>
+<div class="wrap">
+  <div class="wx-tip" id="wxTip">
+    📱 检测到你正在微信内打开：<strong>在线互动贺卡、长按存动图、复制文案</strong>均可直接使用；若点击下载视频无响应，请点右上角 <strong>「⋯」→ 在浏览器打开</strong> 即可原版保存。
+  </div>
+
+  <header class="hero">
+    <div class="badge">✦ 2027 丁未羊年 · 喜气洋洋 · 开源免费 ✦</div>
+    <h1>2027 · 时光登机牌</h1>
+    <p class="sub">无水印原版新年祝福全家桶 · 手机点开即用<br/>支持高清竖屏视频 / 彩信版 / 微信动图 / 在线互动烟花贺卡 / 4 套创意文案</p>
+    <div class="hero-cta">
+      <a class="btn primary" href="./card.html">🚀 立即打开互动贺卡</a>
+      <a class="btn" href="https://github.com/wanmwli/newyear-2027/releases/download/v1.0/newyear-2027-pack.zip">📦 一键下载全套 ZIP</a>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- 1. Interactive H5 Card -->
+    <section class="card">
+      <h2>🎫 在线互动贺卡（可改名字发微信 / 生成专属海报）</h2>
+      <div class="meta">单文件零依赖 · 3D 翻页时钟 → 撕票登机牌 → 60fps 触屏烟花（含「2027」文字烟花）→ 12 款上上签 → 生成 1080×1920 海报 &amp; 专属链接</div>
+      <div class="btns">
+        <a class="btn primary" href="./card.html">✨ 立即在线玩 / 定制给 TA</a>
+        <a class="btn" href="https://github.com/wanmwli/newyear-2027/releases/download/v1.0/2027-interactive-card.html" download>⬇ 下载离线 HTML 原版</a>
+      </div>
+    </section>
+
+    <!-- 2. HD Video -->
+    <section class="card">
+      <h2>🎬 高清竖屏小视频（无水印原版 · 微信/朋友圈/iMessage 首选）</h2>
+      <div class="meta">1080×1920（9:16） · 30fps · 20 秒原创立体声配乐与音效 · H.264 标准兼容 · 6.80 MB</div>
+      <video controls playsinline preload="metadata" src="./media/hd-2027.mp4"></video>
+      <div class="btns">
+        <a class="btn primary" href="https://github.com/wanmwli/newyear-2027/releases/download/v1.0/2027-hd-video.mp4" download>⬇ 下载无水印原版 MP4</a>
+        <a class="btn" href="./media/hd-2027.mp4" download="2027-hd-video.mp4">备用直链下载</a>
+      </div>
+    </section>
+
+    <!-- 3. MMS Video -->
+    <section class="card">
+      <h2>📲 短信彩信极速版小视频（弱网 / 彩信专用）</h2>
+      <div class="meta">720×1280 · 24fps · 20 秒轻量压缩 · 1.79 MB（保留完整配乐与烟花）</div>
+      <div class="btns">
+        <a class="btn primary" href="https://github.com/wanmwli/newyear-2027/releases/download/v1.0/2027-mms-video.mp4" download>⬇ 下载彩信极速版</a>
+        <a class="btn" href="./media/mms-2027.mp4" target="_blank">在线预览</a>
+      </div>
+    </section>
+
+    <!-- 4. WeChat GIF -->
+    <section class="card">
+      <h2>✨ 微信自动播放创意动图 GIF（聊天直发 / 自定义表情）</h2>
+      <div class="meta">6.5 秒精华循环（翻页时钟 + 登机牌 + 烟花） · 420×746 · 4.02 MB · <strong>手机长按动图可直接保存相册</strong></div>
+      <img class="gif-preview" src="./media/wechat-2027.gif" alt="2027 时光登机牌微信动图" loading="lazy" />
+      <div class="btns">
+        <a class="btn primary" href="https://github.com/wanmwli/newyear-2027/releases/download/v1.0/2027-wechat-gif.gif" download>⬇ 下载原版 GIF 动图</a>
+        <a class="btn" href="./media/wechat-2027.gif" target="_blank">单独打开长按保存</a>
+      </div>
+    </section>
+
+    <!-- 5. SMS/WeChat Copy Pack -->
+    <section class="card">
+      <h2>💬 创意「时光登机牌」短信 / 微信文案（点一下就复制）</h2>
+      <div class="meta">4 套原创文案，搭配小视频 / 动图 / 互动贺卡链接一起发送效果更好</div>
+      <div class="sms-grid">
+        <article class="sms-item">
+          <div class="sms-head"><strong>01 · 通用百搭版（朋友圈 / 微信群）</strong><button class="copy-mini" data-copy="sms1">📋 复制此条</button></div>
+          <div class="sms-text" id="sms1">🎫 叮！你有一张 2027 头等舱登机牌待查收！
+━━━━━━━━━━━━━━
+✈ 航线：2026（丙午岁末） → 2027（丁未吉年 · 喜气洋洋）
+👤 旅客：屏幕前最好的你
+💺 座位：幸运头等座 01A
+🚪 登机口：梦想直达
+🧳 行李限额：烦恼清零 · 好运满仓 · 平安顺遂
+━━━━━━━━━━━━━━
+旧岁千般皆过往，新年万事尽可期。愿你在 2027 喜气洋洋，山海皆可平，所求皆如愿！</div>
+        </article>
+        <article class="sms-item">
+          <div class="sms-head"><strong>02 · 家人长辈版（温馨朴实）</strong><button class="copy-mini" data-copy="sms2">📋 复制此条</button></div>
+          <div class="sms-text" id="sms2">爸妈/家人，2027 丁未羊年到啦！特意给咱们全家发一张「2027 平安健康登机牌」：
+▪ 航线：告别 2026 的忙碌，直飞 2027 的安康
+▪ 座位：团圆幸福座
+▪ 行李：身体健康、吃好睡香、笑口常开
+新的一年只愿全家平平安安、喜气洋洋，岁岁常相伴！</div>
+        </article>
+        <article class="sms-item">
+          <div class="sms-head"><strong>03 · 挚友闺蜜版（轻松有梗）</strong><button class="copy-mini" data-copy="sms3">📋 复制此条</button></div>
+          <div class="sms-text" id="sms3">宝子/老铁，你的 2027 新年专列马上起飞！
+🎫 航班号：NYE-2027-0101
+⚠ 登机提醒：请自觉丢弃 2026 的水逆、熬夜和焦虑，仅允许携带开心、发财、好睡眠与暴瘦指标。
+📌 票据说明：全年有效，不可退票，只能越过越快乐！
+2027 丁未吉年，继续一起闪闪发光、喜气洋洋！</div>
+        </article>
+        <article class="sms-item">
+          <div class="sms-head"><strong>04 · 同事客户版（得体大气）</strong><button class="copy-mini" data-copy="sms4">📋 复制此条</button></div>
+          <div class="sms-text" id="sms4">尊敬的伙伴/老师，您好！值此 2026 岁末、2027 丁未启新之际，谨为您送上专属「2027 合作共赢登机牌」：感恩过去一年的信任与同行，愿新的一年事业腾飞、项目顺遂、万事胜意、阖家安康！预祝 2027 新年快乐，喜气洋洋！</div>
+        </article>
+      </div>
+      <div class="btns" style="margin-top:12px;">
+        <a class="btn" href="https://github.com/wanmwli/newyear-2027/releases/download/v1.0/2027-sms-templates.txt" download>⬇ 下载 TXT 文案包</a>
+      </div>
+    </section>
+
+    <!-- 6. ZIP Pack & Save Guide -->
+    <section class="card">
+      <h2>📦 全套原版一键打包 &amp; 手机保存发送指南</h2>
+      <div class="guide">
+        <strong>• 全套压缩包：</strong>包含高清 MP4 + 彩信 MP4 + 微信 GIF + 离线互动贺卡 HTML + 4 套文案 TXT。<br/>
+        <strong>• iPhone / Safari 保存视频：</strong>点下载 → 地址栏蓝色下载箭头 → 打开视频 → 左下角分享 → <strong>存储视频</strong>，即可进相册发微信或短信。<br/>
+        <strong>• 安卓手机：</strong>点下载后自动保存在 Download 目录或相册。<br/>
+        <strong>• 互动贺卡发给指定人：</strong>打开上方「互动贺卡」→ 点底部「定制发TA」→ 填收件人姓名 → 点「复制专属互动链接」直接发微信，对方打开就是专属名字！
+      </div>
+      <div class="btns" style="margin-top:12px;">
+        <a class="btn primary" href="https://github.com/wanmwli/newyear-2027/releases/download/v1.0/newyear-2027-pack.zip" download>📦 下载全套原版 ZIP</a>
+        <a class="btn" href="https://github.com/wanmwli/newyear-2027/releases/tag/v1.0" target="_blank">查看 GitHub Release</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    开源免费分享 · <a href="https://github.com/wanmwli/newyear-2027" target="_blank">github.com/wanmwli/newyear-2027</a><br/>
+    视觉字体采用开源可商用 Noto Sans CJK SC，配乐与动画由原创程序生成（含 AI 辅助创作内容说明 · GB 45438-2025）
+  </footer>
+</div>
+
+<script>
+if (/MicroMessenger/i.test(navigator.userAgent)) {
+  document.getElementById('wxTip').style.display = 'block';
+}
+function toast(m) {
+  const el = document.getElementById('toast');
+  el.textContent = m; el.style.display = 'block';
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.style.display = 'none', 1800);
+}
+function fallbackCopy(txt) {
+  const ta = document.createElement('textarea');
+  ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); toast('已复制，直接粘贴发送吧！'); } catch { toast('请长按文字手动复制'); }
+  ta.remove();
+}
+document.querySelectorAll('[data-copy]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const txt = document.getElementById(btn.dataset.copy).innerText;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => toast('已复制，直接粘贴发送吧！')).catch(() => fallbackCopy(txt));
+    } else {
+      fallbackCopy(txt);
+    }
+  });
+});
+</script>
+</body>
+</html>

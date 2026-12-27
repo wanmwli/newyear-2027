@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#0b0818" />
+<title>2027 · 时光登机牌 — 新年互动祝福卡</title>
+<style>
+  :root {
+    --gold: #ffd97d;
+    --gold-deep: #d99126;
+    --crimson: #e03e5c;
+    --ink: #fff7e6;
+    --muted: rgba(255, 224, 175, 0.72);
+    --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: radial-gradient(circle at 50% 25%, #230f2f 0%, #090714 55%, #040309 100%);
+    color: var(--ink); font-family: var(--font);
+    user-select: none; -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+
+  /* Desktop showcase frame + Mobile fullscreen */
+  .app-shell {
+    position: relative; width: 100%; height: 100dvh;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .desktop-hint {
+    display: none;
+  }
+  .phone-stage {
+    position: relative; width: 100%; height: 100%; overflow: hidden;
+    background: linear-gradient(180deg, #070815 0%, #140b24 44%, #260d1e 85%, #34111c 100%);
+  }
+  @media (min-width: 720px) {
+    .app-shell { gap: 40px; padding: 20px; }
+    .phone-stage {
+      width: 400px; height: min(844px, calc(100dvh - 40px));
+      border-radius: 38px;
+      border: 2px solid rgba(255, 220, 138, 0.35);
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.72), 0 0 60px rgba(255, 175, 70, 0.14);
+    }
+    .desktop-hint {
+      display: flex; flex-direction: column; gap: 14px;
+      max-width: 300px; padding: 24px 22px;
+      border-radius: 22px;
+      background: rgba(24, 15, 38, 0.72);
+      border: 1px solid rgba(255, 218, 128, 0.25);
+      backdrop-filter: blur(12px);
+      color: var(--muted); line-height: 1.65; font-size: 14px;
+    }
+    .desktop-hint h2 { font-size: 18px; color: var(--gold); letter-spacing: 0.5px; }
+    .desktop-hint strong { color: var(--ink); }
+    .desktop-hint .badge {
+      display: inline-block; width: fit-content; padding: 4px 10px;
+      border-radius: 999px; font-size: 12px; color: #ffe8a8;
+      background: rgba(224, 62, 92, 0.28); border: 1px solid rgba(255, 218, 128, 0.45);
+    }
+  }
+
+  #fxCanvas {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    z-index: 1; touch-action: none;
+  }
+
+  .top-bar {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 12;
+    padding: calc(12px + env(safe-area-inset-top)) 16px 8px;
+    display: flex; align-items: center; justify-content: space-between;
+    pointer-events: none;
+  }
+  .brand-pill {
+    pointer-events: auto; font-size: 12px; font-weight: 600; letter-spacing: 1px;
+    color: #ffe6a8; padding: 6px 12px; border-radius: 999px;
+    background: rgba(20, 12, 34, 0.56); border: 1px solid rgba(255, 220, 138, 0.32);
+    backdrop-filter: blur(8px);
+  }
+  .icon-btn {
+    pointer-events: auto; width: 38px; height: 38px; border-radius: 50%;
+    border: 1px solid rgba(255, 220, 138, 0.42);
+    background: rgba(20, 12, 34, 0.62); color: #ffe6a8;
+    font-size: 17px; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; backdrop-filter: blur(8px); transition: transform .15s;
+  }
+  .icon-btn:active { transform: scale(0.92); }
+
+  /* Scenes */
+  .scene {
+    position: absolute; inset: 0; z-index: 6;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: calc(64px + env(safe-area-inset-top)) 20px calc(26px + env(safe-area-inset-bottom));
+    opacity: 0; pointer-events: none; transition: opacity .5s ease, transform .5s ease;
+    transform: translateY(16px);
+  }
+  .scene.active { opacity: 1; pointer-events: auto; transform: translateY(0); }
+
+  /* Scene 1: Flip Clock */
+  .sub-tag {
+    font-size: 13px; color: #ffe5a3; letter-spacing: 2px;
+    padding: 6px 14px; border-radius: 999px;
+    background: rgba(255, 200, 100, 0.12);
+    border: 1px solid rgba(255, 220, 138, 0.42);
+    margin-bottom: 26px;
+  }
+  .clock-row {
+    display: flex; gap: 10px; perspective: 900px; margin-bottom: 18px;
+  }
+  .flip-tile {
+    position: relative; width: 68px; height: 102px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #1d1832 0%, #141024 49.5%, #08060f 50%, #1f1934 100%);
+    border: 1.5px solid rgba(255, 220, 138, 0.5);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 58px; font-weight: 800; color: #fff6de;
+    transform-style: preserve-3d;
+  }
+  .flip-tile::after {
+    content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px;
+    background: rgba(5, 3, 12, 0.88);
+  }
+  .flip-tile.flipping {
+    animation: flipDown 0.68s cubic-bezier(.25,.75,.35,1.2) forwards;
+    color: var(--gold);
+    box-shadow: 0 0 36px rgba(255, 200, 80, 0.55);
+  }
+  @keyframes flipDown {
+    0% { transform: rotateX(0deg); }
+    45% { transform: rotateX(-92deg); }
+    100% { transform: rotateX(0deg); }
+  }
+  .clock-time {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 16px; letter-spacing: 2px; color: var(--gold); margin-bottom: 10px;
+  }
+  .clock-desc {
+    font-size: 14px; color: var(--muted); text-align: center; line-height: 1.6;
+    margin-bottom: 34px;
+  }
+
+  /* Primary gold button */
+  .cta-btn {
+    border: none; cursor: pointer; font-family: inherit;
+    padding: 15px 28px; border-radius: 999px;
+    font-size: 16px; font-weight: 700; letter-spacing: 0.6px;
+    color: #2c1306;
+    background: linear-gradient(135deg, #fff1be 0%, #ffd26a 50%, #f59e0b 100%);
+    box-shadow: 0 10px 28px rgba(245, 158, 11, 0.42), 0 0 0 1px rgba(255, 250, 220, 0.6) inset;
+    transition: transform .18s, box-shadow .18s;
+    animation: pulseGlow 2.4s ease-in-out infinite;
+  }
+  .cta-btn:active { transform: scale(0.95); }
+  @keyframes pulseGlow {
+    0%, 100% { box-shadow: 0 10px 28px rgba(245, 158, 11, 0.42), 0 0 0 0 rgba(255, 217, 125, 0.35); }
+    50% { box-shadow: 0 12px 34px rgba(245, 158, 11, 0.62), 0 0 0 10px rgba(255, 217, 125, 0); }
+  }
+
+  /* Scene 2: Boarding Pass */
+  .ticket-wrap {
+    width: 100%; max-width: 340px; perspective: 1000px;
+  }
+  .ticket {
+    position: relative; width: 100%; border-radius: 24px;
+    overflow: hidden;
+    background: linear-gradient(155deg, rgba(42, 22, 58, 0.94) 0%, rgba(62, 20, 44, 0.94) 55%, rgba(28, 15, 39, 0.97) 100%);
+    border: 1.5px solid rgba(255, 222, 140, 0.72);
+    box-shadow: 0 22px 55px rgba(0, 0, 0, 0.62), 0 0 40px rgba(255, 180, 70, 0.18);
+    transition: transform .18s ease-out;
+    transform-style: preserve-3d;
+  }
+  .ticket::before {
+    content: ""; position: absolute; inset: -40%;
+    background: linear-gradient(120deg, transparent 35%, rgba(255, 240, 190, 0.22) 50%, rgba(160, 230, 255, 0.12) 56%, transparent 68%);
+    transform: translateX(-60%);
+    animation: sheen 4.2s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes sheen {
+    0% { transform: translateX(-65%); }
+    55%, 100% { transform: translateX(75%); }
+  }
+  .ticket-head {
+    background: linear-gradient(90deg, #b92b47 0%, #9b1d3d 55%, #c98026 100%);
+    padding: 14px 16px; text-align: center;
+  }
+  .ticket-head .en { font-size: 12px; font-weight: 800; letter-spacing: 2px; color: #fff4d2; }
+  .ticket-head .zh { font-size: 11px; color: rgba(255, 240, 200, 0.9); margin-top: 3px; letter-spacing: 1px; }
+  .ticket-body { padding: 18px 18px 14px; position: relative; }
+  .route-row {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .route-yr { font-size: 36px; font-weight: 800; line-height: 1; }
+  .route-yr.old { color: rgba(235, 214, 222, 0.65); }
+  .route-yr.new {
+    background: linear-gradient(180deg, #fff8dc 0%, #ffd26a 55%, #f59e0b 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .route-sub { font-size: 10px; color: var(--muted); margin-top: 4px; }
+  .route-mid { flex: 1; text-align: center; font-size: 18px; color: var(--gold); position: relative; }
+  .route-mid::before {
+    content: ""; position: absolute; left: 10px; right: 10px; top: 50%;
+    border-top: 1.5px dashed rgba(255, 220, 140, 0.48); z-index: 0;
+  }
+  .route-mid span { position: relative; z-index: 1; padding: 0 6px; background: rgba(52, 20, 48, 0.9); }
+
+  .info-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 11px 12px;
+    padding-top: 12px; border-top: 1px solid rgba(255, 220, 140, 0.22);
+  }
+  .info-cell .lbl { font-size: 10px; color: rgba(255, 212, 148, 0.68); letter-spacing: 0.6px; }
+  .info-cell .val { font-size: 14px; font-weight: 700; color: #fff8ea; margin-top: 2px; word-break: break-all; }
+  .msg-quote {
+    margin-top: 12px; padding: 9px 12px; border-radius: 12px;
+    background: rgba(255, 218, 128, 0.08);
+    border: 1px solid rgba(255, 218, 128, 0.22);
+    font-size: 12.5px; color: #ffecc2; line-height: 1.5;
+  }
+  .perforation {
+    position: relative; height: 22px; display: flex; align-items: center;
+  }
+  .perforation::before {
+    content: ""; flex: 1; margin: 0 18px;
+    border-top: 2px dashed rgba(255, 224, 148, 0.45);
+  }
+  .notch {
+    position: absolute; width: 22px; height: 22px; border-radius: 50%;
+    background: #12091f; border: 1.5px solid rgba(255, 222, 140, 0.55);
+  }
+  .notch.left { left: -12px; }
+  .notch.right { right: -12px; }
+
+  .ticket-stub {
+    padding: 8px 18px 16px; text-align: center;
+    transition: transform .55s cubic-bezier(.5,-.2,.9,.3), opacity .45s;
+    transform-origin: center top;
+  }
+  .ticket-stub.torn {
+    transform: translateY(72px) rotate(14deg);
+    opacity: 0;
+  }
+  .barcode {
+    height: 36px; margin: 0 auto 8px; width: 220px;
+    background: repeating-linear-gradient(90deg,
+      #fff2cf 0 2px, transparent 2px 4px,
+      #fff2cf 4px 8px, transparent 8px 11px,
+      #fff2cf 11px 13px, transparent 13px 16px,
+      #fff2cf 16px 21px, transparent 21px 23px,
+      #fff2cf 23px 26px, transparent 26px 30px
+    );
+    opacity: 0.9; border-radius: 2px;
+  }
+  .serial { font-size: 11px; color: var(--gold); letter-spacing: 1.6px; margin-bottom: 10px; }
+
+  .stamp-badge {
+    position: absolute; right: 16px; top: 96px; width: 92px; height: 92px;
+    border-radius: 50%; border: 3px solid #ff6b7b;
+    background: rgba(182, 24, 48, 0.28);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transform: rotate(-14deg) scale(2.2); opacity: 0;
+    pointer-events: none; transition: transform .25s cubic-bezier(.2,1.3,.4,1), opacity .18s;
+  }
+  .stamp-badge.show { transform: rotate(-14deg) scale(1); opacity: 1; }
+  .stamp-badge span { color: #ffe8a8; font-size: 10px; font-weight: 700; }
+  .stamp-badge strong { color: #ffecef; font-size: 14px; font-weight: 800; margin: 1px 0; }
+
+  .tear-btn {
+    width: 100%; padding: 12px 16px; border: none; border-radius: 14px;
+    font-family: inherit; font-size: 15px; font-weight: 800; cursor: pointer;
+    color: #2c1306;
+    background: linear-gradient(135deg, #fff1be 0%, #ffd26a 55%, #f59e0b 100%);
+    box-shadow: 0 6px 20px rgba(245, 158, 11, 0.35);
+  }
+  .tear-btn:active { transform: scale(0.97); }
+  .mini-link {
+    margin-top: 12px; background: none; border: none; color: var(--muted);
+    font-size: 13px; text-decoration: underline; cursor: pointer; font-family: inherit;
+  }
+
+  /* Scene 3: Fireworks Playground */
+  #scenePlay {
+    justify-content: flex-start; pointer-events: none;
+  }
+  .play-header {
+    text-align: center; margin-top: 4px; pointer-events: none;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.65);
+  }
+  .play-header .big {
+    font-size: 32px; font-weight: 800; letter-spacing: 2px;
+    background: linear-gradient(180deg, #fffbe8 0%, #ffd97d 55%, #f59e0b 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .play-header .sub { font-size: 12.5px; color: #ffe8b8; margin-top: 3px; opacity: 0.9; }
+  .play-tip {
+    margin-top: 8px; font-size: 11.5px; color: rgba(255, 232, 185, 0.72);
+    padding: 4px 12px; border-radius: 999px; background: rgba(12, 8, 22, 0.42);
+  }
+
+  /* Fortune card preview on playground */
+  .fortune-banner {
+    position: absolute; bottom: calc(86px + env(safe-area-inset-bottom)); left: 18px; right: 18px;
+    padding: 13px 16px; border-radius: 18px;
+    background: rgba(34, 16, 46, 0.74);
+    border: 1px solid rgba(255, 218, 128, 0.42);
+    backdrop-filter: blur(10px);
+    pointer-events: auto; text-align: center;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    display: none;
+  }
+  .fortune-banner.show { display: block; animation: popUp .36s cubic-bezier(.2,1.25,.4,1); }
+  @keyframes popUp {
+    from { transform: translateY(20px) scale(0.92); opacity: 0; }
+    to { transform: translateY(0) scale(1); opacity: 1; }
+  }
+  .fortune-banner .ft-title { font-size: 16px; font-weight: 800; color: var(--gold); }
+  .fortune-banner .ft-text { font-size: 13px; color: var(--ink); margin-top: 4px; line-height: 1.5; }
+
+  /* Bottom dock in playground */
+  .dock {
+    position: absolute; left: 12px; right: 12px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    z-index: 14; display: none; gap: 8px; justify-content: center;
+  }
+  .dock.show { display: flex; }
+  .dock-btn {
+    flex: 1; border: 1px solid rgba(255, 220, 138, 0.45);
+    background: rgba(24, 12, 36, 0.80); backdrop-filter: blur(10px);
+    color: #fff2cf; border-radius: 16px; padding: 10px 6px;
+    font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    transition: transform .15s, background .15s;
+  }
+  .dock-btn:active { transform: scale(0.94); }
+  .dock-btn .em { font-size: 17px; }
+  .dock-btn.gold {
+    background: linear-gradient(135deg, rgba(255, 228, 148, 0.92), rgba(245, 158, 11, 0.92));
+    color: #2c1306; border-color: rgba(255, 248, 220, 0.8);
+  }
+
+  /* Modals / Drawers */
+  .modal {
+    position: absolute; inset: 0; z-index: 30;
+    background: rgba(8, 5, 16, 0.72); backdrop-filter: blur(8px);
+    display: none; align-items: flex-end; justify-content: center;
+    padding: 16px 14px calc(18px + env(safe-area-inset-bottom));
+  }
+  .modal.open { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 372px; max-height: 86%; overflow-y: auto;
+    border-radius: 24px; padding: 20px 18px 18px;
+    background: linear-gradient(170deg, #241436 0%, #190d26 100%);
+    border: 1.5px solid rgba(255, 218, 128, 0.45);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+    animation: popUp .28s ease-out;
+  }
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;
+  }
+  .modal-head h3 { font-size: 17px; color: var(--gold); }
+  .close-btn {
+    width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255,220,140,.35);
+    background: rgba(255,255,255,0.06); color: #ffe8b8; font-size: 16px; cursor: pointer;
+  }
+
+  /* Fortune 3D Flip Box */
+  .fortune-box {
+    perspective: 900px; margin: 10px auto 14px; width: 100%; height: 210px;
+  }
+  .fortune-inner {
+    position: relative; width: 100%; height: 100%;
+    transition: transform 0.65s cubic-bezier(.25,1.25,.4,1);
+    transform-style: preserve-3d;
+  }
+  .fortune-inner.flipped { transform: rotateY(180deg); }
+  .fortune-face {
+    position: absolute; inset: 0; border-radius: 18px;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 18px; text-align: center;
+  }
+  .fortune-front {
+    background: linear-gradient(145deg, #9d1e3b, #5e1128);
+    border: 2px solid var(--gold);
+  }
+  .fortune-front .seal { font-size: 46px; margin-bottom: 8px; }
+  .fortune-front p { font-size: 15px; font-weight: 700; color: #ffe8a8; letter-spacing: 1px; }
+  .fortune-back {
+    transform: rotateY(180deg);
+    background: linear-gradient(160deg, #fff5da 0%, #fde6a8 100%);
+    color: #5b1424; border: 2.5px solid #d98218;
+  }
+  .fortune-back .tag {
+    font-size: 11px; padding: 3px 10px; border-radius: 999px;
+    background: #b91c3a; color: #fff5db; font-weight: 700; margin-bottom: 8px;
+  }
+  .fortune-back .name { font-size: 24px; font-weight: 900; letter-spacing: 1.5px; margin-bottom: 8px; }
+  .fortune-back .verse { font-size: 14px; line-height: 1.65; font-weight: 600; color: #4a1520; }
+
+  /* Form controls */
+  .presets { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .preset-chip {
+    padding: 5px 10px; border-radius: 999px; font-size: 12px; cursor: pointer;
+    border: 1px solid rgba(255, 220, 140, 0.35);
+    background: rgba(255, 218, 128, 0.08); color: #ffe8b8; font-family: inherit;
+  }
+  .preset-chip:active { background: rgba(255, 218, 128, 0.25); }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .field input, .field textarea {
+    width: 100%; border-radius: 12px; padding: 9px 12px;
+    background: rgba(10, 6, 18, 0.65); border: 1px solid rgba(255, 218, 128, 0.32);
+    color: var(--ink); font-family: inherit; font-size: 14px; outline: none;
+  }
+  .field textarea { resize: none; height: 68px; line-height: 1.45; }
+  .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+  .sec-btn {
+    flex: 1; padding: 11px 10px; border-radius: 12px; cursor: pointer;
+    font-family: inherit; font-size: 13.5px; font-weight: 700;
+    border: 1px solid rgba(255, 220, 138, 0.48);
+    background: rgba(255, 218, 128, 0.14); color: #fff0c8;
+  }
+  .sec-btn.primary {
+    background: linear-gradient(135deg, #fff1be, #ffd26a 55%, #f59e0b);
+    color: #2c1306; border: none;
+  }
+  .poster-preview {
+    margin-top: 12px; text-align: center; display: none;
+  }
+  .poster-preview.show { display: block; }
+  .poster-preview img {
+    width: 72%; border-radius: 14px; border: 1.5px solid rgba(255, 220, 140, 0.6);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  }
+  .poster-preview p { font-size: 12px; color: var(--gold); margin-top: 8px; }
+
+  .toast {
+    position: absolute; left: 50%; top: calc(64px + env(safe-area-inset-top));
+    transform: translateX(-50%) translateY(-10px);
+    z-index: 50; padding: 8px 16px; border-radius: 999px;
+    background: rgba(255, 224, 140, 0.96); color: #2b1206;
+    font-size: 13px; font-weight: 700; opacity: 0; pointer-events: none;
+    transition: opacity .22s, transform .22s; white-space: nowrap;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.45);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <div class="phone-stage" id="phoneStage">
+    <canvas id="fxCanvas"></canvas>
+
+    <div class="top-bar">
+      <div class="brand-pill">✦ 2027 · 丁未吉年</div>
+      <button class="icon-btn" id="soundBtn" title="开启/静音音效" aria-label="音效开关">🔊</button>
+    </div>
+
+    <div class="toast" id="toast">已复制</div>
+
+    <!-- Scene 1: Mechanical Flip Clock -->
+    <section class="scene active" id="sceneIntro">
+      <div class="sub-tag">丙午辞旧 · 丁未启新 · 喜气洋洋</div>
+      <div class="clock-row" aria-label="2026 跨年倒计时">
+        <div class="flip-tile">2</div>
+        <div class="flip-tile">0</div>
+        <div class="flip-tile">2</div>
+        <div class="flip-tile" id="lastDigit">6</div>
+      </div>
+      <div class="clock-time" id="liveTime">2026.12.31 23:59:57</div>
+      <p class="clock-desc">为你准备了一张专属<br/><strong style="color:#ffe6a8;">「2027 时光登机牌」</strong><br/>点击下方按钮，亲自翻开新年第一秒</p>
+      <button class="cta-btn" id="openFlipBtn">点击翻页 · 开启 2027 时光登机牌</button>
+    </section>
+
+    <!-- Scene 2: Holographic Tearable Boarding Pass -->
+    <section class="scene" id="sceneTicket">
+      <div class="ticket-wrap">
+        <div class="ticket" id="ticketCard">
+          <div class="ticket-head">
+            <div class="en">✦ 2027 NEW YEAR EXPRESS ✦</div>
+            <div class="zh">丁未吉年头等舱 · 喜气洋洋专列</div>
+          </div>
+          <div class="ticket-body">
+            <div class="stamp-badge" id="stampBadge">
+              <span>✦ 2027 ✦</span>
+              <strong>好运直达</strong>
+              <span style="font-size:9px;">已核验</span>
+            </div>
+            <div class="route-row">
+              <div>
+                <div class="route-yr old">2026</div>
+                <div class="route-sub">丙午岁末</div>
+              </div>
+              <div class="route-mid"><span>✈</span></div>
+              <div style="text-align:right;">
+                <div class="route-yr new">2027</div>
+                <div class="route-sub">丁未启新</div>
+              </div>
+            </div>
+            <div class="info-grid">
+              <div class="info-cell"><div class="lbl">旅客 PASSENGER</div><div class="val" id="cardTo">致 · 最好的你</div></div>
+              <div class="info-cell"><div class="lbl">座位 SEAT</div><div class="val">幸运头等座 01A</div></div>
+              <div class="info-cell"><div class="lbl">登机口 GATE</div><div class="val">梦想直达</div></div>
+              <div class="info-cell"><div class="lbl">寄语 FROM</div><div class="val" id="cardFrom">老朋友的祝福</div></div>
+            </div>
+            <div class="msg-quote" id="cardMsg">旧岁千般皆过往，新年万事尽可期。愿你 2027 喜气洋洋，平安顺遂，所求皆如愿！</div>
+          </div>
+          <div class="perforation"><span class="notch left"></span><span class="notch right"></span></div>
+          <div class="ticket-stub" id="ticketStub">
+            <div class="barcode"></div>
+            <div class="serial">NYE-2027-0101-01A · 全年有效</div>
+            <button class="tear-btn" id="tearBtn">✂ 撕票登机 · 跃入 2027 烟花秀</button>
+          </div>
+        </div>
+      </div>
+      <button class="mini-link" id="openCustomFromTicket">✎ 改写成我的署名再发给 TA</button>
+    </section>
+
+    <!-- Scene 3: Fireworks Playground -->
+    <section class="scene" id="scenePlay">
+      <div class="play-header">
+        <div class="big">2027 新年快乐</div>
+        <div class="sub">丁未羊年 · 喜气洋洋 · <span id="playToLabel">致 最好的你</span></div>
+        <div class="play-tip">✦ 点击或滑动屏幕任意位置，亲手点燃烟花 ✦</div>
+      </div>
+      <div class="fortune-banner" id="fortuneBanner">
+        <div class="ft-title" id="bannerTitle"></div>
+        <div class="ft-text" id="bannerText"></div>
+      </div>
+    </section>
+
+    <!-- Bottom Playground Dock -->
+    <nav class="dock" id="playDock" aria-label="互动工具栏">
+      <button class="dock-btn gold" id="fire2027Btn"><span class="em">🎆</span><span>2027烟花</span></button>
+      <button class="dock-btn" id="fortuneBtn"><span class="em">🧧</span><span>抽上上签</span></button>
+      <button class="dock-btn" id="shareBtn"><span class="em">💌</span><span>定制发TA</span></button>
+      <button class="dock-btn" id="backTicketBtn"><span class="em">🎫</span><span>看登机牌</span></button>
+    </nav>
+
+    <!-- Fortune Modal -->
+    <div class="modal" id="fortuneModal">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>🧧 2027 丁未吉年 · 上上签</h3>
+          <button class="close-btn" data-close="fortuneModal">×</button>
+        </div>
+        <div class="fortune-box">
+          <div class="fortune-inner" id="fortuneInner">
+            <div class="fortune-face fortune-front">
+              <div class="seal">签</div>
+              <p>默念心愿 · 轻触揭晓好运</p>
+            </div>
+            <div class="fortune-face fortune-back">
+              <div class="tag" id="ftTag">上上签 · No.01</div>
+              <div class="name" id="ftName">万事胜意签</div>
+              <div class="verse" id="ftVerse">云开雾散见晴空，2027 步步皆坦途，喜事连连不落空。</div>
+            </div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="sec-btn primary" id="drawAgainBtn">再抽一签</button>
+          <button class="sec-btn" id="ftToPosterBtn">印到贺卡海报</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Customize & Share Modal -->
+    <div class="modal" id="shareModal">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>💌 定制专属祝福发给 TA</h3>
+          <button class="close-btn" data-close="shareModal">×</button>
+        </div>
+        <div class="presets">
+          <button class="preset-chip" data-preset="family">送家人长辈</button>
+          <button class="preset-chip" data-preset="friend">送挚友闺蜜</button>
+          <button class="preset-chip" data-preset="work">送同事客户</button>
+          <button class="preset-chip" data-preset="love">送挚爱</button>
+        </div>
+        <div class="field">
+          <label>收件人（TA 的称呼）</label>
+          <input id="inTo" maxlength="16" placeholder="例如：亲爱的爸妈 / 老友小王" />
+        </div>
+        <div class="field">
+          <label>署名（你是谁）</label>
+          <input id="inFrom" maxlength="16" placeholder="例如：永远惦记你的我" />
+        </div>
+        <div class="field">
+          <label>新年祝福语</label>
+          <textarea id="inMsg" maxlength="90" placeholder="写下你想对 TA 说的话"></textarea>
+        </div>
+        <div class="btn-row">
+          <button class="sec-btn primary" id="genPosterBtn">🖼 生成专属贺卡图</button>
+          <button class="sec-btn" id="copySmsBtn">📋 复制创意短信</button>
+        </div>
+        <div class="btn-row">
+          <button class="sec-btn" id="copyLinkBtn">🔗 复制专属互动链接</button>
+        </div>
+        <div class="poster-preview" id="posterPreview">
+          <img id="posterImg" alt="2027 专属新年贺卡海报" />
+          <p>手机端长按上方图片保存至相册 → 直接发微信 / 短信</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <aside class="desktop-hint">
+    <span class="badge">单文件离线可跑</span>
+    <h2>2027 · 时光登机牌</h2>
+    <p>这是专为手机微信与短信打造的 <strong>零依赖互动贺卡小程序</strong>，也可在电脑直接体验。</p>
+    <p>1. 点击翻页开启 <strong>2026 → 2027</strong> 机械时钟与新年钟声。</p>
+    <p>2. 撕下全息登机牌进入 <strong>60fps 触控烟花秀</strong>，点击「2027烟花」点燃粒子数字烟花。</p>
+    <p>3. 抽取 12 款 <strong>丁未吉年上上签</strong>，并一键生成 <strong>1080×1920 专属海报 PNG</strong> 或复制登机牌创意短信。</p>
+    <p style="font-size:12px;opacity:.75;">支持 URL 参数：<code>?to=收件人&amp;from=署名&amp;msg=祝福</code></p>
+  </aside>
+</div>
+
+<script>
+(() => {
+  // ===== State & URL personalization =====
+  const qs = new URLSearchParams(location.search);
+  const state = {
+    to: (qs.get("to") || "致 · 最好的你").slice(0, 20),
+    from: (qs.get("from") || "惦记你的朋友").slice(0, 20),
+    msg: (qs.get("msg") || "旧岁千般皆过往，新年万事尽可期。愿你 2027 丁未吉年喜气洋洋，平安顺遂，所求皆如愿！").slice(0, 120),
+    muted: false,
+    fortune: null,
+    scene: "intro",
+    flipped: false,
+    torn: false
+  };
+
+  const FORTUNES = [
+    { no: "No.01", name: "万事胜意签", verse: "云开雾散见晴空，2027 步步皆坦途，心中所盼终将圆满落地。" },
+    { no: "No.02", name: "喜气洋洋签", verse: "丁未岁启春风暖，好运敲门不需催，笑声常驻你家门楣。" },
+    { no: "No.03", name: "财源滚滚签", verse: "正财稳如泰山石，偏财偶遇及时雨，钱包鼓鼓底气足。" },
+    { no: "No.04", name: "健康满格签", verse: "三餐有味睡得香，精神饱满气色亮，平安喜乐胜过万两金。" },
+    { no: "No.05", name: "灵感爆发签", verse: "新思泉涌破瓶颈，难关转身变阶梯，2027 做出代表作。" },
+    { no: "No.06", name: "山海无阻签", verse: "行囊轻装向远方，风雨过后尽繁花，该遇见的风景全在路上。" },
+    { no: "No.07", name: "贵人相助签", verse: "出门总遇好心人，关键时刻有人托，合作顺心事半功倍。" },
+    { no: "No.08", name: "锦鲤附体签", verse: "排队总排最快队，抢票总能顺手中，小确幸天天来报道。" },
+    { no: "No.09", name: "阖家安康签", verse: "家人闲坐灯火暖，三代同笑岁月长，最珍贵的幸福就在身旁。" },
+    { no: "No.10", name: "心想事成签", verse: "年初立下的Flag，年底一一打上钩，努力终会被时光温柔犒赏。" },
+    { no: "No.11", name: "松弛自在签", verse: "不慌不忙走己路，烦恼清零心轻盈，把每一天都过成喜欢的样子。" },
+    { no: "No.12", name: "星河璀璨签", verse: "愿你眼里有光、脚下有路，在全新的 2027 闪闪发光、奔赴热爱。" }
+  ];
+
+  const PRESETS = {
+    family: {
+      to: "最爱的家人",
+      from: "永远想念你们的我",
+      msg: "岁月添新，平安最贵。2027 丁未吉年，愿爸妈和家人身体康健、吃好睡香、喜气洋洋，岁岁常安！"
+    },
+    friend: {
+      to: "老友 / 挚友",
+      from: "一直在身边的我",
+      msg: "2026 的风波全部清零！这张 2027 头等舱登机牌送你：新的一年一起发财、暴瘦、开心到起飞！"
+    },
+    work: {
+      to: "尊敬的伙伴",
+      from: "诚挚祝福",
+      msg: "感恩 2026 一路同行，预祝 2027 丁未年事业蒸蒸日上、合作共赢、万事胜意、阖家安康！"
+    },
+    love: {
+      to: "亲爱的你",
+      from: "满眼都是你的我",
+      msg: "2026 很高兴有你陪我倒数；2027 的每一场烟花和每一个晨昏，我都想牵着你的手一起看。"
+    }
+  };
+
+  // ===== DOM references =====
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("fxCanvas");
+  const ctx = canvas.getContext("2d");
+  const stage = $("phoneStage");
+  const toastEl = $("toast");
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2000);
+  }
+
+  function syncText() {
+    $("cardTo").textContent = state.to || "致 · 最好的你";
+    $("cardFrom").textContent = state.from || "老朋友";
+    $("cardMsg").textContent = state.msg || "";
+    $("playToLabel").textContent = state.to || "致 最好的你";
+    $("inTo").value = state.to;
+    $("inFrom").value = state.from;
+    $("inMsg").value = state.msg;
+  }
+
+  function setScene(name) {
+    state.scene = name;
+    $("sceneIntro").classList.toggle("active", name === "intro");
+    $("sceneTicket").classList.toggle("active", name === "ticket");
+    $("scenePlay").classList.toggle("active", name === "play");
+    $("playDock").classList.toggle("show", name === "play");
+  }
+
+  // ===== Web Audio real-time synth engine (zero external files) =====
+  let audioCtx = null;
+  function ensureAudio() {
+    if (state.muted) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+
+  function playBell() {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const freqs = [293.66, 440, 587.33, 739.99];
+    freqs.forEach((f, idx) => {
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = idx % 2 === 0 ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(f, now + idx * 0.04);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.11 / (idx + 1), now + idx * 0.04 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.04 + 2.4);
+      osc.connect(gain).connect(ac.destination);
+      osc.start(now + idx * 0.04);
+      osc.stop(now + idx * 0.04 + 2.5);
+    });
+  }
+
+  function playStampSfx() {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.frequency.setValueAtTime(125, now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 0.18);
+    g.gain.setValueAtTime(0.26, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+    osc.connect(g).connect(ac.destination);
+    osc.start(now); osc.stop(now + 0.26);
+
+    const ch = ac.createOscillator();
+    const cg = ac.createGain();
+    ch.type = "sine";
+    ch.frequency.setValueAtTime(1174.66, now + 0.04);
+    cg.gain.setValueAtTime(0.001, now + 0.04);
+    cg.gain.exponentialRampToValueAtTime(0.10, now + 0.055);
+    cg.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+    ch.connect(cg).connect(ac.destination);
+    ch.start(now + 0.04); ch.stop(now + 0.58);
+  }
+
+  function playBurstSfx(isBig = false) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    // Low thump
+    const osc = ac.createOscillator();
+    const og = ac.createGain();
+    osc.frequency.setValueAtTime(isBig ? 130 : 105, now);
+    osc.frequency.exponentialRampToValueAtTime(34, now + (isBig ? 0.38 : 0.24));
+    og.gain.setValueAtTime(isBig ? 0.2 : 0.12, now);
+    og.gain.exponentialRampToValueAtTime(0.001, now + (isBig ? 0.42 : 0.28));
+    osc.connect(og).connect(ac.destination);
+    osc.start(now); osc.stop(now + 0.44);
+
+    // Filtered crackle noise
+    const dur = isBig ? 0.55 : 0.32;
+    const buf = ac.createBuffer(1, Math.floor(ac.sampleRate * dur), ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ac.sampleRate * 0.14));
+    }
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const flt = ac.createBiquadFilter();
+    flt.type = "bandpass"; flt.frequency.value = isBig ? 2100 : 1600; flt.Q.value = 0.7;
+    const ng = ac.createGain();
+    ng.gain.setValueAtTime(isBig ? 0.18 : 0.11, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(flt).connect(ng).connect(ac.destination);
+    src.start(now);
+
+    if (isBig) {
+      [587.33, 739.99, 880, 1174.66].forEach((f, i) => {
+        const s = ac.createOscillator(), sg = ac.createGain();
+        s.type = "sine"; s.frequency.value = f;
+        sg.gain.setValueAtTime(0.001, now + i * 0.05);
+        sg.gain.exponentialRampToValueAtTime(0.055, now + i * 0.05 + 0.02);
+        sg.gain.exponentialRampToValueAtTime(0.0008, now + i * 0.05 + 1.1);
+        s.connect(sg).connect(ac.destination);
+        s.start(now + i * 0.05); s.stop(now + i * 0.05 + 1.15);
+      });
+    }
+  }
+
+  function playChime() {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    [587.33, 659.25, 880, 1174.66].forEach((f, i) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.001, now + i * 0.06);
+      g.gain.exponentialRampToValueAtTime(0.075, now + i * 0.06 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.7);
+      o.connect(g).connect(ac.destination);
+      o.start(now + i * 0.06); o.stop(now + i * 0.06 + 0.72);
+    });
+  }
+
+  // ===== 60fps Fireworks & Ambient Starfield Canvas =====
+  let cw = 390, ch = 844, dpr = 1;
+  function resize() {
+    const rect = stage.getBoundingClientRect();
+    cw = rect.width; ch = rect.height;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(cw * dpr);
+    canvas.height = Math.round(ch * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  const stars = Array.from({ length: 75 }, () => ({
+    x: Math.random(), y: Math.random() * 0.85,
+    r: 0.7 + Math.random() * 1.6,
+    p: Math.random() * Math.PI * 2,
+    s: 1 + Math.random() * 2.2
+  }));
+  const lanterns = Array.from({ length: 8 }, () => ({
+    x: Math.random(), y: Math.random(),
+    vy: 0.012 + Math.random() * 0.018,
+    sz: 9 + Math.random() * 11,
+    p: Math.random() * Math.PI * 2
+  }));
+
+  const rockets = [];
+  const particles = [];
+  const confettis = [];
+  const PALETTES = [
+    ["#FFE5A3", "#FFB703", "#FF7F51"],
+    ["#FF5D8F", "#FFD166", "#FFFFFF"],
+    ["#FFE39F", "#FFF8DC", "#F59E0B"],
+    ["#72EFDD", "#FFE66D", "#FFFFFF"],
+    ["#FF6B8A", "#FFB3C6", "#FFE8B8"]
+  ];
+
+  function sample2027(targetW) {
+    const off = document.createElement("canvas");
+    off.width = 280; off.height = 110;
+    const o = off.getContext("2d");
+    o.font = "800 84px sans-serif";
+    o.textAlign = "center"; o.textBaseline = "middle";
+    o.fillStyle = "#fff";
+    o.fillText("2027", 140, 58);
+    const d = o.getImageData(0, 0, 280, 110).data;
+    const pts = [];
+    const scale = targetW / 240;
+    for (let y = 0; y < 110; y += 5) {
+      for (let x = 0; x < 280; x += 5) {
+        if (d[(y * 280 + x) * 4 + 3] > 128) {
+          pts.push({ dx: (x - 140) * scale, dy: (y - 55) * scale });
+        }
+      }
+    }
+    return pts;
+  }
+
+  function spawnBurst(x, y, style = "random", withSound = true) {
+    const pal = PALETTES[Math.floor(Math.random() * PALETTES.length)];
+    if (style === "random") {
+      const s = ["chrys", "willow", "ring", "heart"];
+      style = s[Math.floor(Math.random() * s.length)];
+    }
+    if (withSound) playBurstSfx(style === "text2027");
+
+    if (style === "text2027") {
+      const pts = sample2027(Math.min(cw * 0.72, 290));
+      for (let i = 0; i < pts.length; i++) {
+        particles.push({
+          x, y, tx: x + pts[i].dx, ty: y + pts[i].dy,
+          mode: "text", age: 0, life: 1.9 + Math.random() * 0.5,
+          sz: 2.2 + Math.random() * 1.4,
+          col: ["#FFF3C4", "#FFD166", "#FF7F51"][i % 3]
+        });
+      }
+      return;
+    }
+
+    if (style === "heart") {
+      for (let i = 0; i < 64; i++) {
+        const u = (i / 64) * Math.PI * 2;
+        const hx = 16 * Math.pow(Math.sin(u), 3);
+        const hy = -(13 * Math.cos(u) - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u));
+        const sc = 4.6 + Math.random() * 0.8;
+        particles.push({ x, y, vx: hx * sc, vy: hy * sc, drag: 0.96, g: 45, age: 0, life: 1.4 + Math.random() * 0.35, sz: 2.5, col: pal[i % pal.length] });
+      }
+      return;
+    }
+
+    const n = style === "ring" ? 48 : 68;
+    for (let i = 0; i < n; i++) {
+      const ang = style === "ring" ? (i / n) * Math.PI * 2 : Math.random() * Math.PI * 2;
+      const spd = style === "ring" ? 115 + Math.random() * 16 : 45 + Math.pow(Math.random(), 0.6) * 145;
+      particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - (style === "willow" ? 20 : 0),
+        drag: style === "willow" ? 0.955 : 0.965,
+        g: style === "willow" ? 130 : 75,
+        age: 0, life: style === "willow" ? 1.85 + Math.random() * 0.4 : 1.15 + Math.random() * 0.45,
+        sz: 1.8 + Math.random() * 1.9,
+        col: pal[i % pal.length]
+      });
+    }
+  }
+
+  function launchRocket(tx, ty, style = "random", withSound = true) {
+    rockets.push({
+      x: tx + (Math.random() - 0.5) * 40, y: ch + 10,
+      tx, ty, prog: 0, dur: 0.36 + Math.random() * 0.14, style, withSound
+    });
+  }
+
+  function spawnConfetti() {
+    const cols = ["#FFD97D", "#FF5D8F", "#FFF5CC", "#72EFDD", "#FF9F68"];
+    for (let i = 0; i < 42; i++) {
+      confettis.push({
+        x: cw / 2 + (Math.random() - 0.5) * 60, y: ch * 0.46,
+        vx: (Math.random() - 0.5) * 260, vy: -180 - Math.random() * 200,
+        rot: Math.random() * 6, vr: (Math.random() - 0.5) * 10,
+        col: cols[i % cols.length], w: 6 + Math.random() * 5, h: 4 + Math.random() * 4,
+        age: 0, life: 1.8 + Math.random() * 0.7
+      });
+    }
+  }
+
+  let lastTs = performance.now();
+  let autoFwTimer = 0;
+  function tick(now) {
+    const dt = Math.min((now - lastTs) / 1000, 0.05);
+    lastTs = now;
+    const t = now / 1000;
+
+    // Gentle auto background fireworks in playground
+    if (state.scene === "play") {
+      autoFwTimer += dt;
+      if (autoFwTimer > 1.75) {
+        autoFwTimer = 0;
+        launchRocket(cw * (0.18 + Math.random() * 0.64), ch * (0.20 + Math.random() * 0.28), "random", false);
+      }
+    }
+
+    ctx.clearRect(0, 0, cw, ch);
+
+    // Nebula glow
+    const neb = ctx.createRadialGradient(cw * 0.5, ch * 0.34, 20, cw * 0.5, ch * 0.34, cw * 0.95);
+    neb.addColorStop(0, "rgba(255, 175, 80, 0.14)");
+    neb.addColorStop(0.5, "rgba(195, 42, 82, 0.08)");
+    neb.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = neb;
+    ctx.fillRect(0, 0, cw, ch);
+
+    // Stars
+    for (const s of stars) {
+      const a = 0.3 + 0.65 * (0.5 + 0.5 * Math.sin(t * s.s + s.p));
+      ctx.fillStyle = `rgba(255, 240, 205, ${a.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(s.x * cw, s.y * ch, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Floating lanterns
+    for (const ln of lanterns) {
+      ln.y -= ln.vy * dt;
+      if (ln.y < -0.08) { ln.y = 1.08; ln.x = Math.random(); }
+      const lx = ln.x * cw + Math.sin(t * 0.6 + ln.p) * 14;
+      const ly = ln.y * ch;
+      const g = ctx.createRadialGradient(lx, ly, 1, lx, ly, ln.sz * 1.9);
+      g.addColorStop(0, "rgba(255, 224, 150, 0.40)");
+      g.addColorStop(1, "rgba(255, 120, 60, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(lx, ly, ln.sz * 1.9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(255, 210, 128, 0.65)";
+      ctx.beginPath(); ctx.roundRect(lx - ln.sz * 0.35, ly - ln.sz * 0.45, ln.sz * 0.7, ln.sz * 0.9, 4); ctx.fill();
+    }
+
+    // Rockets
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      const r = rockets[i];
+      r.prog += dt / r.dur;
+      if (r.prog >= 1) {
+        spawnBurst(r.tx, r.ty, r.style, r.withSound);
+        rockets.splice(i, 1);
+        continue;
+      }
+      const e = 1 - Math.pow(1 - r.prog, 3);
+      const rx = r.x + (r.tx - r.x) * e;
+      const ry = r.y + (r.ty - r.y) * e;
+      ctx.fillStyle = "#fff8dc";
+      ctx.beginPath(); ctx.arc(rx, ry, 2.8, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.age += dt;
+      if (p.age >= p.life) { particles.splice(i, 1); continue; }
+      const u = p.age / p.life;
+      const alpha = Math.max(0, 1 - u * u);
+      if (p.mode === "text") {
+        const exp = 1 - Math.pow(1 - Math.min(p.age / 0.35, 1), 4);
+        const fall = Math.max(0, p.age - 0.55);
+        const px = p.x + (p.tx - p.x) * exp;
+        const py = p.y + (p.ty - p.y) * exp + 24 * fall * fall;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.col;
+        ctx.beginPath(); ctx.arc(px, py, p.sz, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const ox = p.x, oy = p.y;
+        p.vx *= Math.pow(p.drag, dt * 60);
+        p.vy = p.vy * Math.pow(p.drag, dt * 60) + p.g * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = p.col;
+        ctx.lineWidth = p.sz * (1 - u * 0.45);
+        ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(p.x, p.y); ctx.stroke();
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(0.8, p.sz * 0.45), 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    // Confetti
+    for (let i = confettis.length - 1; i >= 0; i--) {
+      const c = confettis[i];
+      c.age += dt;
+      if (c.age >= c.life) { confettis.splice(i, 1); continue; }
+      c.vy += 320 * dt;
+      c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt;
+      ctx.save();
+      ctx.translate(c.x, c.y); ctx.rotate(c.rot);
+      ctx.globalAlpha = 1 - c.age / c.life;
+      ctx.fillStyle = c.col;
+      ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+      ctx.restore();
+    }
+
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  // Tap/drag fireworks in playground
+  let dragCooldown = 0;
+  function handlePointerFire(ev) {
+    if (state.scene !== "play") return;
+    if (ev.target !== canvas) return;
+    const rect = stage.getBoundingClientRect();
+    const x = ev.clientX - rect.left;
+    const y = ev.clientY - rect.top;
+    spawnBurst(x, y, "random", true);
+  }
+  canvas.addEventListener("pointerdown", handlePointerFire);
+  canvas.addEventListener("pointermove", (ev) => {
+    if (ev.buttons !== 1 || state.scene !== "play") return;
+    const now = performance.now();
+    if (now - dragCooldown < 160) return;
+    dragCooldown = now;
+    handlePointerFire(ev);
+  });
+
+  // 3D tilt on boarding pass
+  const ticketCard = $("ticketCard");
+  stage.addEventListener("pointermove", (ev) => {
+    if (state.scene !== "ticket") return;
+    const r = stage.getBoundingClientRect();
+    const nx = ((ev.clientX - r.left) / r.width - 0.5) * 2;
+    const ny = ((ev.clientY - r.top) / r.height - 0.5) * 2;
+    ticketCard.style.transform = `rotateY(${(nx * 7).toFixed(2)}deg) rotateX(${(-ny * 6).toFixed(2)}deg)`;
+  });
+  stage.addEventListener("pointerleave", () => { ticketCard.style.transform = ""; });
+
+  // Live countdown ticker on intro
+  let sec = 57;
+  const liveTimer = setInterval(() => {
+    if (state.flipped) { clearInterval(liveTimer); return; }
+    sec = sec >= 59 ? 57 : sec + 1;
+    $("liveTime").textContent = `2026.12.31 23:59:${sec}`;
+  }, 950);
+
+  // ===== Button Actions =====
+  $("soundBtn").addEventListener("click", () => {
+    state.muted = !state.muted;
+    $("soundBtn").textContent = state.muted ? "🔇" : "🔊";
+    showToast(state.muted ? "已静音" : "音效已开启");
+  });
+
+  $("openFlipBtn").addEventListener("click", () => {
+    if (state.flipped) { setScene("ticket"); return; }
+    state.flipped = true;
+    ensureAudio();
+    const ld = $("lastDigit");
+    ld.classList.add("flipping");
+    setTimeout(() => { ld.textContent = "7"; }, 260);
+    $("liveTime").textContent = "2027.01.01 00:00:00";
+    playBell();
+    spawnBurst(cw * 0.5, ch * 0.36, "chrys", false);
+    spawnBurst(cw * 0.28, ch * 0.28, "ring", false);
+    spawnBurst(cw * 0.72, ch * 0.28, "willow", false);
+    setTimeout(() => setScene("ticket"), 920);
+  });
+
+  $("tearBtn").addEventListener("click", () => {
+    if (state.torn) { setScene("play"); return; }
+    state.torn = true;
+    ensureAudio();
+    playStampSfx();
+    $("stampBadge").classList.add("show");
+    $("ticketStub").classList.add("torn");
+    spawnConfetti();
+    setTimeout(() => {
+      setScene("play");
+      launchRocket(cw * 0.5, ch * 0.30, "text2027", true);
+      setTimeout(() => launchRocket(cw * 0.25, ch * 0.25, "heart", true), 380);
+      setTimeout(() => launchRocket(cw * 0.76, ch * 0.26, "willow", false), 650);
+    }, 820);
+  });
+
+  $("fire2027Btn").addEventListener("click", () => {
+    ensureAudio();
+    launchRocket(cw * 0.5, ch * 0.30, "text2027", true);
+  });
+
+  $("backTicketBtn").addEventListener("click", () => setScene("ticket"));
+
+  // Fortune modal
+  function pickFortune() {
+    const f = FORTUNES[Math.floor(Math.random() * FORTUNES.length)];
+    state.fortune = f;
+    $("ftTag").textContent = `丁未吉年上上签 · ${f.no}`;
+    $("ftName").textContent = f.name;
+    $("ftVerse").textContent = f.verse;
+    $("bannerTitle").textContent = `🧧 ${f.name}（${f.no}）`;
+    $("bannerText").textContent = f.verse;
+    $("fortuneBanner").classList.add("show");
+    return f;
+  }
+
+  function openFortune() {
+    ensureAudio();
+    const inner = $("fortuneInner");
+    inner.classList.remove("flipped");
+    $("fortuneModal").classList.add("open");
+    pickFortune();
+    setTimeout(() => {
+      inner.classList.add("flipped");
+      playChime();
+      spawnConfetti();
+    }, 180);
+  }
+  $("fortuneBtn").addEventListener("click", openFortune);
+  $("drawAgainBtn").addEventListener("click", () => {
+    const inner = $("fortuneInner");
+    inner.classList.remove("flipped");
+    setTimeout(() => {
+      pickFortune();
+      inner.classList.add("flipped");
+      playChime();
+      spawnConfetti();
+    }, 260);
+  });
+  $("ftToPosterBtn").addEventListener("click", () => {
+    $("fortuneModal").classList.remove("open");
+    $("shareModal").classList.add("open");
+    generatePoster();
+  });
+
+  // Share modal
+  $("shareBtn").addEventListener("click", () => $("shareModal").classList.add("open"));
+  $("openCustomFromTicket").addEventListener("click", () => $("shareModal").classList.add("open"));
+  document.querySelectorAll("[data-close]").forEach((btn) => {
+    btn.addEventListener("click", () => $(btn.dataset.close).classList.remove("open"));
+  });
+  document.querySelectorAll(".modal").forEach((m) => {
+    m.addEventListener("click", (ev) => { if (ev.target === m) m.classList.remove("open"); });
+  });
+  document.querySelectorAll("[data-preset]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const p = PRESETS[chip.dataset.preset];
+      if (!p) return;
+      state.to = p.to; state.from = p.from; state.msg = p.msg;
+      syncText();
+      showToast("已套用祝福预设");
+    });
+  });
+
+  function readForm() {
+    state.to = $("inTo").value.trim() || "致 · 最好的你";
+    state.from = $("inFrom").value.trim() || "惦记你的朋友";
+    state.msg = $("inMsg").value.trim() || "新年快乐，万事胜意！";
+    syncText();
+  }
+  ["inTo", "inFrom", "inMsg"].forEach((id) => $(id).addEventListener("input", readForm));
+
+  // Copy personalized share link (?to=...&from=...&msg=...)
+  $("copyLinkBtn").addEventListener("click", () => {
+    readForm();
+    const PUBLIC_CARD_URL = "https://wanmwli.github.io/newyear-2027/card.html";
+    const base = /^https?:$/i.test(location.protocol) ? (location.origin + location.pathname) : PUBLIC_CARD_URL;
+    const params = new URLSearchParams({
+      to: state.to,
+      from: state.from,
+      msg: state.msg
+    });
+    const shareUrl = `${base}?${params.toString()}`;
+    const txt = `送你一张 2027 丁未吉年「时光登机牌」✨ 点开亲手翻页放烟花、抽上上签：\n${shareUrl}`;
+    const ok = () => showToast("已复制专属互动链接！");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(ok).catch(() => fallbackCopy(txt, ok));
+    } else {
+      fallbackCopy(txt, ok);
+    }
+  });
+
+  // Copy SMS text with fallback textarea
+  $("copySmsBtn").addEventListener("click", () => {
+    readForm();
+    const ftLine = state.fortune ? `\n签文彩蛋：${state.fortune.name} — ${state.fortune.verse}` : "";
+    const txt = `【2027 · 时光登机牌】\n✈ 航线：2026（丙午）→ 2027（丁未吉年 · 喜气洋洋）\n旅客：${state.to}\n座位：幸运头等座 01A｜行李：烦恼清零 · 好运满仓\n\n${state.msg}${ftLine}\n—— ${state.from} 敬祝`;
+    const ok = () => showToast("已复制创意祝福文案");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(ok).catch(() => fallbackCopy(txt, ok));
+    } else {
+      fallbackCopy(txt, ok);
+    }
+  });
+  function fallbackCopy(text, cb) {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    try { document.execCommand("copy"); cb(); } catch { showToast("请长按手动复制"); }
+    ta.remove();
+  }
+
+  // Generate 1080x1920 bespoke PNG poster on offscreen canvas
+  function wrapText(c, text, x, y, maxW, lineH) {
+    let line = "";
+    let cy = y;
+    for (const ch of text) {
+      const test = line + ch;
+      if (c.measureText(test).width > maxW && line) {
+        c.fillText(line, x, cy);
+        line = ch; cy += lineH;
+      } else {
+        line = test;
+      }
+    }
+    if (line) c.fillText(line, x, cy);
+    return cy + lineH;
+  }
+
+  function generatePoster() {
+    readForm();
+    const c = document.createElement("canvas");
+    c.width = 1080; c.height = 1920;
+    const g = c.getContext("2d");
+
+    // Background
+    const bg = g.createLinearGradient(0, 0, 0, 1920);
+    bg.addColorStop(0, "#070815"); bg.addColorStop(0.45, "#150b27"); bg.addColorStop(0.85, "#2b0d20"); bg.addColorStop(1, "#3a131d");
+    g.fillStyle = bg; g.fillRect(0, 0, 1080, 1920);
+
+    // Decorative firework bursts at top
+    [[240, 320, "#FFD97D"], [840, 300, "#FF6B8A"], [540, 240, "#FFF3C4"]].forEach(([bx, by, col]) => {
+      const rg = g.createRadialGradient(bx, by, 0, bx, by, 190);
+      rg.addColorStop(0, col + "55"); rg.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = rg; g.beginPath(); g.arc(bx, by, 190, 0, Math.PI * 2); g.fill();
+      for (let i = 0; i < 36; i++) {
+        const a = (i / 36) * Math.PI * 2;
+        const r = 65 + (i % 3) * 38;
+        g.strokeStyle = col + "cc"; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(bx + Math.cos(a) * 18, by + Math.sin(a) * 18);
+        g.lineTo(bx + Math.cos(a) * r, by + Math.sin(a) * r); g.stroke();
+      }
+    });
+
+    // Big Year
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = '800 186px "PingFang SC","Microsoft YaHei",sans-serif';
+    const yg = g.createLinearGradient(300, 350, 780, 520);
+    yg.addColorStop(0, "#FFF8DC"); yg.addColorStop(0.5, "#FFD26A"); yg.addColorStop(1, "#F59E0B");
+    g.fillStyle = yg; g.fillText("2027", 540, 445);
+    g.font = '700 54px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillStyle = "#FFF7E4"; g.fillText("新  年  快  乐", 540, 575);
+    g.font = '600 28px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillStyle = "#FFE099"; g.fillText("丁未羊年 · 喜气洋洋 · 时光登机牌", 540, 640);
+
+    // Boarding pass card
+    g.fillStyle = "rgba(42, 20, 52, 0.92)";
+    g.strokeStyle = "#FFD97D"; g.lineWidth = 4;
+    g.beginPath(); g.roundRect(100, 725, 880, 880, 42); g.fill(); g.stroke();
+
+    // Header bar
+    const hb = g.createLinearGradient(100, 725, 980, 845);
+    hb.addColorStop(0, "#b92b47"); hb.addColorStop(1, "#c98026");
+    g.fillStyle = hb;
+    g.beginPath(); g.roundRect(100, 725, 880, 120, [42, 42, 0, 0]); g.fill();
+    g.font = '700 32px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillStyle = "#FFF5D8"; g.fillText("✦ 2027 NEW YEAR EXPRESS ✦", 540, 785);
+
+    // Route
+    g.font = '800 84px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.textAlign = "left"; g.fillStyle = "rgba(235,214,222,0.7)"; g.fillText("2026", 170, 960);
+    g.textAlign = "center"; g.fillStyle = "#FFD97D"; g.fillText("✈", 540, 955);
+    g.textAlign = "right"; g.fillStyle = "#FFD97D"; g.fillText("2027", 910, 960);
+
+    // Info
+    g.textAlign = "left";
+    g.font = '400 24px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillStyle = "#FFD97D"; g.fillText("旅客 PASSENGER", 170, 1085);
+    g.fillText("座位 SEAT", 580, 1085);
+    g.font = '700 38px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillStyle = "#FFF7E4"; g.fillText(state.to, 170, 1138);
+    g.fillText("幸运头等座 01A", 580, 1138);
+
+    // Message box
+    g.fillStyle = "rgba(255, 220, 138, 0.09)";
+    g.strokeStyle = "rgba(255, 220, 138, 0.32)"; g.lineWidth = 2;
+    g.beginPath(); g.roundRect(160, 1210, 760, 210, 24); g.fill(); g.stroke();
+    g.font = '500 32px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillStyle = "#FFF5DF";
+    wrapText(g, state.msg, 200, 1272, 680, 48);
+
+    // Fortune line if drawn
+    g.textAlign = "center";
+    if (state.fortune) {
+      g.font = '700 28px "PingFang SC","Microsoft YaHei",sans-serif';
+      g.fillStyle = "#FFE39F";
+      g.fillText(`🧧 好运彩蛋：${state.fortune.name}（${state.fortune.no}）`, 540, 1480);
+    } else {
+      g.font = '600 28px "PingFang SC","Microsoft YaHei",sans-serif';
+      g.fillStyle = "#FFE39F";
+      g.fillText("行李：烦恼清零 · 好运满仓 · 梦想直达", 540, 1480);
+    }
+
+    g.font = '500 26px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillStyle = "rgba(255, 224, 175, 0.85)";
+    g.fillText(`—— ${state.from} 敬祝 · 全年有效 ——`, 540, 1550);
+
+    // Footer
+    g.font = '400 26px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillStyle = "rgba(255, 218, 128, 0.72)";
+    g.fillText("愿此刻星火，照亮你一整年的好光景", 540, 1735);
+
+    const dataUrl = c.toDataURL("image/png");
+    $("posterImg").src = dataUrl;
+    $("posterPreview").classList.add("show");
+    showToast("专属贺卡海报已生成！");
+
+    // Trigger download on desktop/supported browsers
+    try {
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = `2027新年祝福-${state.to.replace(/[\\/:*?"<>|·\s]+/g, "") || "专属贺卡"}.png`;
+      document.body.appendChild(a); a.click(); a.remove();
+    } catch {}
+  }
+  $("genPosterBtn").addEventListener("click", generatePoster);
+
+  syncText();
+})();
+</script>
+</body>
+</html>
