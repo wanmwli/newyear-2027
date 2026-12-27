@@ -217,12 +217,12 @@ def build_tip_banner_png(out_path: Path) -> None:
     tw = tb[2] - tb[0]
     pw = tw + 56
     ph = 66
-    cy = 1438
+    cy = 1378
     draw.rounded_rectangle(
         [CX - pw // 2, cy - ph // 2, CX + pw // 2, cy + ph // 2],
         radius=33,
-        fill=(22, 12, 34, 212),
-        outline=(255, 224, 145, 225),
+        fill=(22, 12, 34, 240),
+        outline=(255, 224, 145, 232),
         width=2,
     )
     draw.text((CX, cy), text, font=f, fill=(255, 240, 198), anchor="mm")
