@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="theme-color" content="#0b0818" />
-<title>2027 · 时光登机牌 — 无水印原版新年祝福免费下载与互动体验</title>
+<title>2027 · 时光登机牌 — 扫码一键存相册与本地文件（无水印原版）</title>
 <style>
   :root {
     --gold: #ffd97d;
@@ -12,7 +12,7 @@
     --muted: rgba(255, 224, 175, 0.78);
     --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
     min-height: 100%;
     font-family: var(--font);
@@ -20,64 +20,81 @@
     color: var(--ink);
     -webkit-font-smoothing: antialiased;
   }
-  .wrap { max-width: 760px; margin: 0 auto; padding: 22px 16px 56px; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 20px 14px 56px; }
   .wx-tip {
-    display: none; margin-bottom: 14px; padding: 10px 14px; border-radius: 14px;
-    background: rgba(255, 196, 61, 0.16); border: 1px solid rgba(255, 217, 125, 0.55);
-    color: #ffe9b0; font-size: 13px; line-height: 1.55; text-align: center;
+    display: none; margin-bottom: 14px; padding: 12px 14px; border-radius: 16px;
+    background: rgba(255, 196, 61, 0.18); border: 1.5px solid rgba(255, 217, 125, 0.65);
+    color: #ffefc2; font-size: 13.5px; line-height: 1.6; text-align: center;
+  }
+  .quick-bar {
+    display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 14px; padding: 10px 14px; border-radius: 14px;
+    background: rgba(255, 220, 138, 0.10); border: 1px solid rgba(255, 220, 138, 0.30);
+    font-size: 12.5px; color: #ffecc2; line-height: 1.5; text-align: center;
   }
   .hero {
-    text-align: center; padding: 28px 20px 24px; border-radius: 26px;
-    background: rgba(38, 18, 52, 0.76);
-    border: 1.5px solid rgba(255, 220, 138, 0.48);
+    text-align: center; padding: 26px 18px 22px; border-radius: 26px;
+    background: rgba(38, 18, 52, 0.78);
+    border: 1.5px solid rgba(255, 220, 138, 0.5);
     box-shadow: 0 20px 55px rgba(0, 0, 0, 0.45);
-    margin-bottom: 20px;
+    margin-bottom: 18px;
   }
   .badge {
     display: inline-block; padding: 5px 14px; border-radius: 999px;
     font-size: 12px; font-weight: 700; letter-spacing: 0.8px;
-    background: rgba(196, 40, 68, 0.48); border: 1px solid rgba(255, 220, 138, 0.55);
-    color: #ffe8a8; margin-bottom: 12px;
+    background: rgba(196, 40, 68, 0.52); border: 1px solid rgba(255, 220, 138, 0.55);
+    color: #ffe8a8; margin-bottom: 10px;
   }
   h1 {
-    font-size: 32px; letter-spacing: 1px; margin-bottom: 8px;
+    font-size: 30px; letter-spacing: 1px; margin-bottom: 8px;
     background: linear-gradient(180deg, #fffbe8 0%, #ffd97d 55%, #f59e0b 100%);
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
-  .sub { font-size: 14.5px; color: var(--muted); line-height: 1.65; }
+  .sub { font-size: 14px; color: var(--muted); line-height: 1.65; }
   .hero-cta {
-    display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 18px;
+    display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 16px;
   }
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     text-decoration: none; cursor: pointer; font-family: inherit;
-    padding: 12px 18px; border-radius: 14px; font-size: 14.5px; font-weight: 700;
+    padding: 12px 15px; border-radius: 14px; font-size: 14px; font-weight: 700;
     border: 1px solid rgba(255, 220, 138, 0.48);
     background: rgba(255, 218, 128, 0.14); color: #fff4d4;
-    transition: transform .15s, background .15s;
+    transition: transform .14s, opacity .14s;
   }
   .btn:active { transform: scale(0.96); }
+  .btn:disabled { opacity: 0.65; cursor: wait; }
   .btn.primary {
     background: linear-gradient(135deg, #fff1be 0%, #ffd26a 55%, #f59e0b 100%);
     color: #2c1306; border: none;
-    box-shadow: 0 8px 24px rgba(245, 158, 11, 0.35);
+    box-shadow: 0 8px 22px rgba(245, 158, 11, 0.35);
   }
-  .grid { display: grid; gap: 16px; }
+  .grid { display: grid; gap: 15px; }
   .card {
-    background: rgba(28, 14, 40, 0.84);
+    background: rgba(28, 14, 40, 0.85);
     border: 1px solid rgba(255, 218, 128, 0.32);
-    border-radius: 22px; padding: 18px;
+    border-radius: 22px; padding: 17px;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
   }
-  .card h2 { font-size: 18px; color: #ffe4a3; margin-bottom: 5px; }
-  .meta { font-size: 12.5px; color: rgba(255, 218, 165, 0.72); margin-bottom: 12px; line-height: 1.5; }
+  .card h2 { font-size: 17.5px; color: #ffe4a3; margin-bottom: 5px; }
+  .meta { font-size: 12.5px; color: rgba(255, 218, 165, 0.75); margin-bottom: 11px; line-height: 1.5; }
   video, .gif-preview {
-    width: 100%; max-height: 430px; object-fit: contain;
-    border-radius: 16px; background: #090612; margin-bottom: 12px;
-    border: 1px solid rgba(255, 218, 128, 0.18);
+    width: 100%; max-height: 410px; object-fit: contain;
+    border-radius: 16px; background: #090612; margin-bottom: 11px;
+    border: 1px solid rgba(255, 218, 128, 0.2);
   }
   .btns { display: flex; gap: 9px; flex-wrap: wrap; }
-  .btns .btn { flex: 1; min-width: 145px; }
+  .btns .btn { flex: 1; min-width: 148px; }
+  .sub-links {
+    margin-top: 8px; display: flex; gap: 14px; flex-wrap: wrap;
+    font-size: 12px; color: rgba(255, 224, 175, 0.72);
+  }
+  .sub-links a { color: #ffd97d; text-decoration: none; border-bottom: 1px dashed rgba(255, 217, 125, 0.45); }
+  .progress-bar {
+    display: none; margin-top: 9px; padding: 7px 12px; border-radius: 10px;
+    background: rgba(255, 217, 125, 0.14); border: 1px solid rgba(255, 217, 125, 0.35);
+    font-size: 12.5px; color: #ffe8a8; text-align: center;
+  }
   .sms-grid { display: grid; gap: 12px; margin-top: 8px; }
   .sms-item {
     padding: 13px 14px; border-radius: 16px;
@@ -94,60 +111,76 @@
     border: 1px solid rgba(255, 220, 138, 0.5); cursor: pointer;
     background: rgba(255, 218, 128, 0.16); color: #fff2cf; font-family: inherit;
   }
-  .sms-text {
-    white-space: pre-wrap; font-size: 13px; line-height: 1.65; color: #ffeed0;
-  }
-  .guide { font-size: 13px; color: rgba(255, 232, 195, 0.86); line-height: 1.8; }
+  .sms-text { white-space: pre-wrap; font-size: 13px; line-height: 1.65; color: #ffeed0; }
+  .guide { font-size: 13px; color: rgba(255, 232, 195, 0.88); line-height: 1.85; }
   .guide strong { color: #ffe4a3; }
   footer {
-    margin-top: 26px; text-align: center; font-size: 12px;
-    color: rgba(255, 220, 165, 0.62); line-height: 1.75;
+    margin-top: 24px; text-align: center; font-size: 12px;
+    color: rgba(255, 220, 165, 0.64); line-height: 1.75;
   }
   footer a { color: #ffd97d; text-decoration: none; border-bottom: 1px dashed rgba(255, 217, 125, 0.5); }
   .toast {
     position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
-    background: #ffd97d; color: #2c1306; padding: 9px 20px; border-radius: 999px;
+    max-width: 90vw; text-align: center;
+    background: #ffd97d; color: #2c1306; padding: 9px 18px; border-radius: 999px;
     font-weight: 800; font-size: 13.5px; display: none; z-index: 99;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   }
 </style>
 </head>
 <body>
-<div class="toast" id="toast">已复制到剪贴板</div>
+<div class="toast" id="toast">已准备好</div>
 <div class="wrap">
   <div class="wx-tip" id="wxTip">
-    📱 检测到你正在微信内打开：<strong>在线互动贺卡、长按存动图、复制文案</strong>均可直接使用；若点击下载视频无响应，请点右上角 <strong>「⋯」→ 在浏览器打开</strong> 即可原版保存。
+    📱 <strong>微信内打开提示：</strong>在线玩互动贺卡、长按存动图、复制文案均可直接使用！<br/>
+    若要一键把 <strong>MP4 高清视频存到手机相册或本地文件</strong>，请点右上角 <strong>「⋯」→ 在浏览器打开</strong>。
+  </div>
+
+  <div class="quick-bar">
+    <span><strong>① 存到相册 / 转发</strong>：呼出系统面板，选「存储视频 / 图像」或直接发微信</span>
+    <span><strong>② 保存到本地文件</strong>：无水印原版直存手机「文件 / Download」</span>
   </div>
 
   <header class="hero">
-    <div class="badge">✦ 2027 丁未羊年 · 喜气洋洋 · 开源免费 ✦</div>
+    <div class="badge">✦ 2027 丁未羊年 · 无水印纯原版 · 免费下载 ✦</div>
     <h1>2027 · 时光登机牌</h1>
-    <p class="sub">无水印原版新年祝福全家桶 · 手机点开即用<br/>支持高清竖屏视频 / 彩信版 / 微信动图 / 在线互动烟花贺卡 / 4 套创意文案</p>
+    <p class="sub">扫码即用 · 一键保存到本地相册或本地文件<br/>高清竖屏视频 / 彩信轻享版 / 微信动图 / 互动烟花贺卡 / 4 套文案</p>
     <div class="hero-cta">
-      <a class="btn primary" href="./card.html">🚀 立即打开互动贺卡</a>
-      <a class="btn" href="https://github.com/wanmwli/newyear-2027/releases/download/v1.0/newyear-2027-pack.zip">📦 一键下载全套 ZIP</a>
+      <a class="btn primary" href="./card.html">🚀 打开互动烟花贺卡</a>
+      <a class="btn" href="https://github.com/wanmwli/newyear-2027/releases/download/v1.0/newyear-2027-pack.zip">📦 全套原版打包 ZIP</a>
     </div>
   </header>
 
   <main class="grid">
-    <!-- 1. Interactive H5 Card -->
+    <!-- 1. HD Video -->
     <section class="card">
-      <h2>🎫 在线互动贺卡（可改名字发微信 / 生成专属海报）</h2>
-      <div class="meta">单文件零依赖 · 3D 翻页时钟 → 撕票登机牌 → 60fps 触屏烟花（含「2027」文字烟花）→ 12 款上上签 → 生成 1080×1920 海报 &amp; 专属链接</div>
+      <h2>🎬 高清竖屏小视频（无水印原版 · 微信 / 朋友圈首选）</h2>
+      <div class="meta">1080×1920（9:16） · 30fps · 20 秒原创立体声配乐与音效 · 6.80 MB（纯净无二维码无水印）</div>
+      <video controls playsinline preload="metadata" src="./media/hd-2027.mp4"></video>
       <div class="btns">
-        <a class="btn primary" href="./card.html">✨ 立即在线玩 / 定制给 TA</a>
-        <a class="btn" href="https://github.com/wanmwli/newyear-2027/releases/download/v1.0/2027-interactive-card.html" download>⬇ 下载离线 HTML 原版</a>
+        <button class="btn primary" data-action="share" data-url="./media/hd-2027.mp4" data-name="2027新年祝福-高清竖屏原版.mp4" data-mime="video/mp4" data-prog="p-hd">📤 存到相册 / 直接转发</button>
+        <button class="btn" data-action="save" data-url="./media/hd-2027.mp4" data-name="2027新年祝福-高清竖屏原版.mp4" data-mime="video/mp4" data-prog="p-hd">💾 保存到本地文件</button>
+      </div>
+      <div class="progress-bar" id="p-hd"></div>
+      <div class="sub-links">
+        <a href="./media/hd-2027.mp4" target="_blank">单独打开视频</a>
+        <a href="https://github.com/wanmwli/newyear-2027/releases/download/v1.0/2027-hd-video.mp4" download>GitHub 备用下载</a>
       </div>
     </section>
 
-    <!-- 2. HD Video -->
+    <!-- 2. WeChat GIF -->
     <section class="card">
-      <h2>🎬 高清竖屏小视频（无水印原版 · 微信/朋友圈/iMessage 首选）</h2>
-      <div class="meta">1080×1920（9:16） · 30fps · 20 秒原创立体声配乐与音效 · H.264 标准兼容 · 6.80 MB</div>
-      <video controls playsinline preload="metadata" src="./media/hd-2027.mp4"></video>
+      <h2>✨ 微信自动播放创意动图 GIF（聊天直发 / 自定义表情）</h2>
+      <div class="meta">6.5 秒精华循环（翻页时钟 + 登机牌 + 烟花） · 420×746 · 4.02 MB · <strong>手机也可直接长按下方动图保存相册</strong></div>
+      <img class="gif-preview" src="./media/wechat-2027.gif" alt="2027 时光登机牌微信动图" loading="lazy" />
       <div class="btns">
-        <a class="btn primary" href="https://github.com/wanmwli/newyear-2027/releases/download/v1.0/2027-hd-video.mp4" download>⬇ 下载无水印原版 MP4</a>
-        <a class="btn" href="./media/hd-2027.mp4" download="2027-hd-video.mp4">备用直链下载</a>
+        <button class="btn primary" data-action="share" data-url="./media/wechat-2027.gif" data-name="2027新年祝福-微信动图原版.gif" data-mime="image/gif" data-prog="p-gif">📤 存到相册 / 直接转发</button>
+        <button class="btn" data-action="save" data-url="./media/wechat-2027.gif" data-name="2027新年祝福-微信动图原版.gif" data-mime="image/gif" data-prog="p-gif">💾 保存到本地文件</button>
+      </div>
+      <div class="progress-bar" id="p-gif"></div>
+      <div class="sub-links">
+        <a href="./media/wechat-2027.gif" target="_blank">单独打开长按存相册</a>
+        <a href="https://github.com/wanmwli/newyear-2027/releases/download/v1.0/2027-wechat-gif.gif" download>GitHub 备用下载</a>
       </div>
     </section>
 
@@ -156,26 +189,31 @@
       <h2>📲 短信彩信极速版小视频（弱网 / 彩信专用）</h2>
       <div class="meta">720×1280 · 24fps · 20 秒轻量压缩 · 1.79 MB（保留完整配乐与烟花）</div>
       <div class="btns">
-        <a class="btn primary" href="https://github.com/wanmwli/newyear-2027/releases/download/v1.0/2027-mms-video.mp4" download>⬇ 下载彩信极速版</a>
-        <a class="btn" href="./media/mms-2027.mp4" target="_blank">在线预览</a>
+        <button class="btn primary" data-action="share" data-url="./media/mms-2027.mp4" data-name="2027新年祝福-彩信极速版.mp4" data-mime="video/mp4" data-prog="p-mms">📤 存到相册 / 直接转发</button>
+        <button class="btn" data-action="save" data-url="./media/mms-2027.mp4" data-name="2027新年祝福-彩信极速版.mp4" data-mime="video/mp4" data-prog="p-mms">💾 保存到本地文件</button>
+      </div>
+      <div class="progress-bar" id="p-mms"></div>
+      <div class="sub-links">
+        <a href="./media/mms-2027.mp4" target="_blank">在线预览</a>
+        <a href="https://github.com/wanmwli/newyear-2027/releases/download/v1.0/2027-mms-video.mp4" download>GitHub 备用下载</a>
       </div>
     </section>
 
-    <!-- 4. WeChat GIF -->
+    <!-- 4. Interactive H5 Card -->
     <section class="card">
-      <h2>✨ 微信自动播放创意动图 GIF（聊天直发 / 自定义表情）</h2>
-      <div class="meta">6.5 秒精华循环（翻页时钟 + 登机牌 + 烟花） · 420×746 · 4.02 MB · <strong>手机长按动图可直接保存相册</strong></div>
-      <img class="gif-preview" src="./media/wechat-2027.gif" alt="2027 时光登机牌微信动图" loading="lazy" />
+      <h2>🎫 在线互动贺卡（可改名字发微信 / 生成专属海报）</h2>
+      <div class="meta">单文件零依赖 · 3D 翻页时钟 → 撕票登机牌 → 60fps 触屏烟花（含「2027」文字烟花）→ 12 款上上签 → 生成 1080×1920 海报 &amp; 专属链接</div>
       <div class="btns">
-        <a class="btn primary" href="https://github.com/wanmwli/newyear-2027/releases/download/v1.0/2027-wechat-gif.gif" download>⬇ 下载原版 GIF 动图</a>
-        <a class="btn" href="./media/wechat-2027.gif" target="_blank">单独打开长按保存</a>
+        <a class="btn primary" href="./card.html">✨ 立即在线玩 / 定制给 TA</a>
+        <button class="btn" data-action="save" data-url="./card.html" data-name="2027新年祝福-离线互动贺卡.html" data-mime="text/html;charset=utf-8" data-prog="p-card">💾 保存 HTML 到本地文件</button>
       </div>
+      <div class="progress-bar" id="p-card"></div>
     </section>
 
     <!-- 5. SMS/WeChat Copy Pack -->
     <section class="card">
       <h2>💬 创意「时光登机牌」短信 / 微信文案（点一下就复制）</h2>
-      <div class="meta">4 套原创文案，搭配小视频 / 动图 / 互动贺卡链接一起发送效果更好</div>
+      <div class="meta">4 套原创文案，搭配无水印原版视频 / 动图 / 互动贺卡一起发更出彩</div>
       <div class="sms-grid">
         <article class="sms-item">
           <div class="sms-head"><strong>01 · 通用百搭版（朋友圈 / 微信群）</strong><button class="copy-mini" data-copy="sms1">📋 复制此条</button></div>
@@ -211,22 +249,22 @@
         </article>
       </div>
       <div class="btns" style="margin-top:12px;">
-        <a class="btn" href="https://github.com/wanmwli/newyear-2027/releases/download/v1.0/2027-sms-templates.txt" download>⬇ 下载 TXT 文案包</a>
+        <button class="btn primary" id="saveTxtBtn">💾 保存全部文案 TXT 到本地文件</button>
       </div>
     </section>
 
     <!-- 6. ZIP Pack & Save Guide -->
     <section class="card">
-      <h2>📦 全套原版一键打包 &amp; 手机保存发送指南</h2>
+      <h2>📦 手机保存到相册 / 本地文件说明</h2>
       <div class="guide">
-        <strong>• 全套压缩包：</strong>包含高清 MP4 + 彩信 MP4 + 微信 GIF + 离线互动贺卡 HTML + 4 套文案 TXT。<br/>
-        <strong>• iPhone / Safari 保存视频：</strong>点下载 → 地址栏蓝色下载箭头 → 打开视频 → 左下角分享 → <strong>存储视频</strong>，即可进相册发微信或短信。<br/>
-        <strong>• 安卓手机：</strong>点下载后自动保存在 Download 目录或相册。<br/>
-        <strong>• 互动贺卡发给指定人：</strong>打开上方「互动贺卡」→ 点底部「定制发TA」→ 填收件人姓名 → 点「复制专属互动链接」直接发微信，对方打开就是专属名字！
+        <strong>• iPhone（Safari）：</strong>点「📤 存到相册 / 直接转发」会直接呼出系统面板，选 <strong>「存储视频 / 存储图像」</strong> 即进相册，或直接点 <strong>「微信 / 信息」</strong> 转发；点「💾 保存到本地文件」会存入「文件 App → 下载项」。<br/>
+        <strong>• 安卓手机：</strong>点「💾 保存到本地文件」自动存入 Download 目录并在相册可见；若浏览器支持分享面板，点「📤 存到相册 / 直接转发」可直接发给微信好友。<br/>
+        <strong>• 微信内置浏览器：</strong>可直接在线玩互动贺卡、长按动图存相册、复制文案；如需一键存 MP4 视频，请点右上角 <strong>「⋯」→ 在浏览器打开</strong>。<br/>
+        <strong>• 电脑用户：</strong>点击下方 ZIP 可一次下载全部 5 项纯净原版文件。
       </div>
       <div class="btns" style="margin-top:12px;">
-        <a class="btn primary" href="https://github.com/wanmwli/newyear-2027/releases/download/v1.0/newyear-2027-pack.zip" download>📦 下载全套原版 ZIP</a>
-        <a class="btn" href="https://github.com/wanmwli/newyear-2027/releases/tag/v1.0" target="_blank">查看 GitHub Release</a>
+        <a class="btn primary" href="https://github.com/wanmwli/newyear-2027/releases/download/v1.0/newyear-2027-pack.zip" download>📦 下载全套原版 ZIP（13.2 MB）</a>
+        <a class="btn" href="https://github.com/wanmwli/newyear-2027/releases/tag/v1.0" target="_blank">查看 Release v1.0</a>
       </div>
     </section>
   </main>
@@ -238,15 +276,136 @@
 </div>
 
 <script>
-if (/MicroMessenger/i.test(navigator.userAgent)) {
+const IS_WECHAT = /MicroMessenger/i.test(navigator.userAgent);
+if (IS_WECHAT) {
   document.getElementById('wxTip').style.display = 'block';
 }
-function toast(m) {
+
+function toast(m, ms = 2400) {
   const el = document.getElementById('toast');
-  el.textContent = m; el.style.display = 'block';
+  el.textContent = m;
+  el.style.display = 'block';
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => el.style.display = 'none', 1800);
+  toast._t = setTimeout(() => el.style.display = 'none', ms);
 }
+
+function setProg(id, text) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (!text) {
+    el.style.display = 'none';
+    el.textContent = '';
+  } else {
+    el.style.display = 'block';
+    el.textContent = text;
+  }
+}
+
+async function fetchBlobWithProgress(url, progId) {
+  setProg(progId, '正在准备原版文件…');
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error('HTTP ' + resp.status);
+  const total = parseInt(resp.headers.get('Content-Length') || '0', 10);
+  if (!resp.body || !total) {
+    const b = await resp.blob();
+    setProg(progId, '');
+    return b;
+  }
+  const reader = resp.body.getReader();
+  const chunks = [];
+  let loaded = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    loaded += value.length;
+    const pct = Math.min(99, Math.round((loaded / total) * 100));
+    setProg(progId, `正在准备原版文件 ${pct}%…`);
+  }
+  setProg(progId, '');
+  return new Blob(chunks, { type: resp.headers.get('Content-Type') || 'application/octet-stream' });
+}
+
+function triggerBlobDownload(blob, filename) {
+  const blobUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = blobUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 8000);
+}
+
+document.querySelectorAll('[data-action]').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    const { action, url, name, mime, prog } = btn.dataset;
+    btn.disabled = true;
+    try {
+      const rawBlob = await fetchBlobWithProgress(url, prog);
+      const blob = mime ? new Blob([rawBlob], { type: mime }) : rawBlob;
+
+      if (action === 'share') {
+        const file = new File([blob], name, { type: mime || blob.type });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], title: name });
+            toast('已完成！可在相册或微信中查看');
+            return;
+          } catch (shareErr) {
+            if (shareErr && shareErr.name === 'AbortError') return;
+          }
+        }
+        // Fallback: save locally via blob download
+        triggerBlobDownload(blob, name);
+        toast(IS_WECHAT ? '请点右上角「⋯」在浏览器打开后保存到相册' : '已触发本地保存，可在相册/下载项中查看', 3200);
+      } else {
+        triggerBlobDownload(blob, name);
+        toast(IS_WECHAT ? '若未开始下载，请点右上角「⋯」→ 在浏览器打开' : '已开始保存到本地文件！', 3000);
+      }
+    } catch (err) {
+      setProg(prog, '');
+      // Ultimate fallback: direct navigation
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.target = '_blank';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      toast('已切换备用直链打开，请长按或点击下载', 3000);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+});
+
+// 0ms client-side UTF-8 BOM TXT download
+document.getElementById('saveTxtBtn').addEventListener('click', () => {
+  const parts = [
+    '========================================',
+    '  2027 丁未吉年 ·「时光登机牌」创意祝福文案',
+    '========================================',
+    '',
+    '【01 · 通用百搭版】',
+    document.getElementById('sms1').innerText,
+    '',
+    '【02 · 家人长辈版】',
+    document.getElementById('sms2').innerText,
+    '',
+    '【03 · 挚友闺蜜版】',
+    document.getElementById('sms3').innerText,
+    '',
+    '【04 · 同事客户版】',
+    document.getElementById('sms4').innerText,
+    ''
+  ];
+  const bom = new Uint8Array([0xEF, 0xBB, 0xBF]);
+  const blob = new Blob([bom, parts.join('\r\n')], { type: 'text/plain;charset=utf-8' });
+  triggerBlobDownload(blob, '2027新年祝福-创意短信微信文案.txt');
+  toast('已保存 TXT 文案到本地文件！');
+});
+
 function fallbackCopy(txt) {
   const ta = document.createElement('textarea');
   ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
